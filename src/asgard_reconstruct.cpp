@@ -371,7 +371,7 @@ reconstruct_solution::basis_value(int const p[], double const x[],
           double mono = xn[d];
           for (int i = 1; i < pdof_; i++)
           {
-#pragma omp simd
+            ASGARD_OMP_SIMD
             for (int j = 0; j < pdof_; j++)
               vals[j] += mono * wleft[i * pdof_ + j];
             mono *= xn[d];
@@ -383,7 +383,7 @@ reconstruct_solution::basis_value(int const p[], double const x[],
           double mono = xn[d];
           for (int i = 1; i < pdof_; i++)
           {
-#pragma omp simd
+            ASGARD_OMP_SIMD
             for (int j = 0; j < pdof_; j++)
               vals[j] += mono * wright[i * pdof_ + j];
             mono *= xn[d];

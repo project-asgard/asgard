@@ -354,12 +354,10 @@ void moment_manager<P>::mcompute(sparse_grid const &grid, moment_id id,
     #pragma omp parallel for
     for (int i = 0; i < num; i++)
     {
-      P const *v1 = integ[0][mom.pows[0]];
-      P const *v2 = (nvel >= 1) ? integ[1][mom.pows[1]] : nullptr;
-      P const *v3 = (nvel >= 2) ? integ[2][mom.pows[2]] : nullptr;
-
       P const *in  = state.data() + full_block * pntr[i];
       P *out       = vals.data() + pos_block * i;
+
+      P const *v1 = integ[0][mom.pows[0]];
 
       if constexpr (nvel == 1) {
         for (int j = 0; j < pos_block; j++) {
@@ -368,7 +366,11 @@ void moment_manager<P>::mcompute(sparse_grid const &grid, moment_id id,
             sum += v1[k] * (*in++);
           out[j] = sum;
         }
-      } else if constexpr (nvel == 2) {
+      }
+      else if constexpr (nvel == 2)
+      {
+        P const *v2 = integ[1][mom.pows[1]];
+
         for (int j = 0; j < pos_block; j++) {
           P sum1 = 0;
           for (int k1 = 0; k1 < tpdof; k1++) {
@@ -380,7 +382,12 @@ void moment_manager<P>::mcompute(sparse_grid const &grid, moment_id id,
           }
           out[j] = sum1;
         }
-      } else if constexpr (nvel == 3) {
+      }
+      else if constexpr (nvel == 3)
+      {
+        P const *v2 = integ[1][mom.pows[1]];
+        P const *v3 = integ[2][mom.pows[2]];
+
         for (int j = 0; j < pos_block; j++) {
           P sum1 = 0;
           for (int k1 = 0; k1 < tpdof; k1++) {
