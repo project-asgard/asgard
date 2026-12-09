@@ -205,7 +205,7 @@ indexset compute_ancestry_completion(indexset const &iset,
 
     #pragma omp critical
     {
-      missing_ancestors.append(local_missing[0], local_missing.num_strips());
+      missing_ancestors.append(local_missing.data(), local_missing.num_strips());
     }
   }
 
@@ -248,7 +248,7 @@ indexset compute_ancestry_completion(indexset const &iset,
 
       #pragma omp critical
       {
-        missing_ancestors.append(local_missing[0], local_missing.num_strips());
+        missing_ancestors.append(local_missing.data(), local_missing.num_strips());
       }
     }
 

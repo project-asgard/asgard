@@ -114,6 +114,10 @@ public:
   }
   //! \brief Returns the internal vector, used to push data to the GPU
   std::vector<T> const &data_vector() const { return this->data_; }
+  //! \brief Returns the internal array
+  T *data() { return this->data_.data(); }
+  //! \brief Returns the internal array
+  T const *data() const { return this->data_.data(); }
   //! \brief Fill the vector with a value (mostly for testing purposes)
   void fill(T v) { std::fill(this->data_.begin(), this->data_.end(), v); }
 
