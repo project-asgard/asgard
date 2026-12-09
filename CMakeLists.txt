@@ -1,6 +1,6 @@
 cmake_minimum_required (VERSION 3.19)
 
-project (asgard VERSION 1.0.0 LANGUAGES CXX)
+project (asgard VERSION 1.0.1 LANGUAGES CXX)
 
 set(ASGARD_RELEASE_INFO "${asgard_VERSION}") # sync with pip-installer setup.py
 
@@ -212,15 +212,16 @@ if (ASGARD_USE_PYTHON)
     find_package(Python 3.0 REQUIRED COMPONENTS Interpreter)
 
     set(__asgard_pysubpath "${CMAKE_INSTALL_LIBDIR}/python${Python_VERSION_MAJOR}.${Python_VERSION_MINOR}/site-packages")
+    set(__asgard_libsoname "${CMAKE_SHARED_LIBRARY_PREFIX}asgard${CMAKE_SHARED_LIBRARY_SUFFIX}.${asgard_VERSION_MAJOR}")
     if (SKBUILD)
     # scikit build compiles and install in one place, then moves the files to a different location
         if (ASGARD_osx_framework)
             set(__asgard_pysubpath "${CMAKE_INSTALL_LIBDIR}/python/site-packages")
         endif()
-        set(__asgard_final_path "${ASGARD_python_pip_path}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}asgard${CMAKE_SHARED_LIBRARY_SUFFIX}")
+        set(__asgard_final_path "${ASGARD_python_pip_path}/lib/${__asgard_libsoname}")
     else()
         # regular build, all those folders are the same
-        set(__asgard_final_path "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/${CMAKE_SHARED_LIBRARY_PREFIX}asgard${CMAKE_SHARED_LIBRARY_SUFFIX}")
+        set(__asgard_final_path "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/${__asgard_libsoname}")
     endif()
     set(_asgard_python_path "${CMAKE_INSTALL_PREFIX}/${__asgard_pysubpath}")
 
@@ -230,7 +231,7 @@ if (ASGARD_USE_PYTHON)
 
     # the python module should be available and working from both the build and install folders
     # hence, we do the configuration twice
-    set(__pyasgard_libasgard_path__ "${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_SHARED_LIBRARY_PREFIX}asgard${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    set(__pyasgard_libasgard_path__ "${CMAKE_CURRENT_BINARY_DIR}/${__asgard_libsoname}")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/python/asgard_config.py"  "${CMAKE_CURRENT_BINARY_DIR}/asgard_config.py")
 
     # put the module and all testing files into the build tree, copy only
@@ -351,8 +352,14 @@ configure_file(src/asgard_cmakelog.hpp.in    ${CMAKE_CURRENT_BINARY_DIR}/asgard_
 
 add_library (libasgard)
 set_target_properties(libasgard PROPERTIES OUTPUT_NAME "asgard"
-                                           SOVERSION ${asgard_VERSION_MAJOR}
-                                           VERSION   ${PROJECT_VERSION})
+                                           SOVERSION ${asgard_VERSION_MAJOR})
+
+if (NOT SKBUILD)
+    # full VERSION-SOVERSION should be avoided for scikit-build
+    # scikit-build does a copy of the files and messes up the SOVERSION symlinks
+    set_target_properties(libasgard PROPERTIES VERSION ${PROJECT_VERSION})
+endif()
+
 
 if (ASGARD_BUILD_HDF5)
   add_dependencies (libasgard hdf5_external)

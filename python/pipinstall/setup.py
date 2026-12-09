@@ -6,7 +6,7 @@ from skbuild.exceptions import SKBuildError
 from skbuild.cmaker import get_cmake_version
 from skbuild import setup  # This line replaces 'from setuptools import setup'
 
-asg_ver = '1.0.0'  # trying to keep this set to the "next" release
+asg_ver = '1.0.1'  # trying to keep this set to the "next" release
 
 with open('README.md', 'r') as fh:
      readme_file = fh.readlines()
