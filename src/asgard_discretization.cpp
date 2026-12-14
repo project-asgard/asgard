@@ -199,7 +199,7 @@ void discretization_manager<precision>::restart_from_file(pde_scheme<precision> 
   if (not stop_verbosity()) {
     std::cout << "basis degree: " << degree_to_string(terms.degree()) << '\n';
 
-    std::cout << grid;
+    std::cout << terms.grid;
     if (options_.adapt_threshold)
       std::cout << "  adaptive tolerance: " << options_.adapt_threshold.value() << '\n';
     if (options_.adapt_relative)
@@ -483,7 +483,7 @@ void discretization_manager<precision>::report_memusage(std::ostream &os) const 
 ///////////////////////////////////////////////////////////////////////////////
 template<typename precision>
 void discretization_manager<precision>::ode_rhs_base(
-    group_id group, precision time, std::vector<precision> const &x,
+    group_id gid, precision time, std::vector<precision> const &x,
     std::vector<precision> &y) const
 {
   // 1. broadcast x to all ranks, then compute the moments
@@ -529,24 +529,24 @@ void discretization_manager<precision>::ode_rhs_base(
     }();
 
   if (terms.moms)
-    compute_moments_local(group, in);
+    compute_moments_local(gid, in);
 
   out.resize(in.size());
 
   {
     #ifdef ASGARD_USE_FLOPCOUNTER
-    int64_t const flops = terms.flop_count(group);
+    int64_t const flops = terms.flop_count(gid);
     tools::time_event performance_("ode-rhs terms", flops);
     #else
     tools::time_event performance_("ode-rhs terms");
     #endif
-    terms.apply(group, -1, in, 0, out);
+    terms.apply(gid, -1, in, 0, out);
 
     if (not terms.has_terms()) // R wasn't zeroes out above
         std::fill(out.begin(), out.end(), 0);
   }{
     tools::time_event performance_("ode-rhs sources");
-    terms.template apply_sources<data_mode::increment>(group, time, 1, out);
+    terms.template apply_sources<data_mode::increment>(gid, time, 1, out);
   }
 
   #ifdef ASGARD_USE_MPI
@@ -561,7 +561,7 @@ void discretization_manager<precision>::ode_rhs_base(
 
 template<typename precision>
 void discretization_manager<precision>::ode_euler_base(
-    group_id group, precision time, std::vector<precision> const &current,
+    group_id gid, precision time, std::vector<precision> const &current,
     terms_scale term_scal, sources_scale source_scal, std::vector<precision> &next) const
 {
   // 1. broadcast x to all ranks, then compute the moments
@@ -607,11 +607,11 @@ void discretization_manager<precision>::ode_euler_base(
     }();
 
   if (terms.moms)
-    compute_moments_local(group, in);
+    compute_moments_local(gid, in);
 
   {
     #ifdef ASGARD_USE_FLOPCOUNTER
-    int64_t const flops = terms.flop_count(group);
+    int64_t const flops = terms.flop_count(gid);
     tools::time_event performance_("ode-rhs terms", flops);
     #else
     tools::time_event performance_("ode-rhs terms");
@@ -622,7 +622,7 @@ void discretization_manager<precision>::ode_euler_base(
       out.resize(in.size());
 
     if (term_scal.value != 0) {
-      terms.apply(group, -term_scal.value, in, (is_leader()) ? 1 : 0, out);
+      terms.apply(gid, -term_scal.value, in, (is_leader()) ? 1 : 0, out);
       if (not terms.has_terms()) // R wasn't zeroes out above
         std::fill(out.begin(), out.end(), 0);
     } else {
@@ -634,9 +634,9 @@ void discretization_manager<precision>::ode_euler_base(
   }{
     tools::time_event performance_("ode-rhs sources");
     if (source_scal.value == 1)
-      terms.template apply_sources<data_mode::increment>(group, time, 1, out);
+      terms.template apply_sources<data_mode::increment>(gid, time, 1, out);
     else
-      terms.template apply_sources<data_mode::scal_inc>(group, time, source_scal.value, out);
+      terms.template apply_sources<data_mode::scal_inc>(gid, time, source_scal.value, out);
   }
 
   #ifdef ASGARD_USE_MPI
@@ -652,7 +652,7 @@ void discretization_manager<precision>::ode_euler_base(
 template<typename precision>
 template<data_mode mode>
 void discretization_manager<precision>::ode_rhs_sources(
-    group_id group, precision time, precision alpha, std::vector<precision> &src) const {
+    group_id gid, precision time, precision alpha, std::vector<precision> &src) const {
   tools::time_event performance_("ode sources");
   #ifdef ASGARD_USE_MPI
   if (terms.resources.num_ranks() > 1) {
@@ -663,7 +663,7 @@ void discretization_manager<precision>::ode_rhs_sources(
       terms.mpiwork = src;
     }
     if (is_leader()) {
-      terms.template apply_sources<mode>(group, time, alpha, terms.mpiwork);
+      terms.template apply_sources<mode>(gid, time, alpha, terms.mpiwork);
       terms.resources.reduce_add(terms.mpiwork, src);
     } else {
       data_mode constexpr mm = [=]()-> data_mode {
@@ -674,12 +674,12 @@ void discretization_manager<precision>::ode_rhs_sources(
           else
             return mode;
         }();
-      terms.template apply_sources<mm>(group, time, alpha, src);
+      terms.template apply_sources<mm>(gid, time, alpha, src);
       terms.resources.reduce_add(src);
     }
   } else {
   #endif
-    terms.template apply_sources<mode>(group, time, alpha, src);
+    terms.template apply_sources<mode>(gid, time, alpha, src);
   #ifdef ASGARD_USE_MPI
   }
   #endif

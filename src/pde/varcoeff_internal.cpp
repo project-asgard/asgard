@@ -78,7 +78,7 @@ double get_error_l2(discretization_manager<P> const &disc)
 {
   std::vector<P> const eref = disc.project_function(disc.initial_cond_sep());
 
-  double const space = (disc.num_dims() == 1) ? 1 : 1;
+  double const space = 1.0;
   double const time_val  = std::cos(disc.time());
 
   double const enorm = space * time_val * time_val;

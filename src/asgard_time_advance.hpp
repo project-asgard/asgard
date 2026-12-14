@@ -260,8 +260,8 @@ struct crank_nicolson
            method == time_method::back_euler);
   }
   //! computes the rhs of the implicit solver using single MPI operation
-  void set_rhs(discretization_manager<P> const &disc, P time, P substep, P dt,
-               std::vector<P> const &current, std::vector<P> &next) const;
+  void set_rhs(discretization_manager<P> const &disc, P substep, P time, P dt,
+               std::vector<P> const &current, std::vector<P> &rhs) const;
 
   //! Performs Crank-Nicolson step forward in time, uses the current and next step
   void next_step(discretization_manager<P> const &disc, std::vector<P> const &current,

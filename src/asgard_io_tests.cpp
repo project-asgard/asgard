@@ -43,10 +43,8 @@ initialize_output_file(std::vector<P> const &vec,
 }
 
 template<typename P>
-void update_output_file(HighFive::DataSet &dataset, std::vector<P> const &vec,
-                        std::string const output_dataset_name = "asgard")
+void update_output_file(HighFive::DataSet &dataset, std::vector<P> const &vec)
 {
-  std::string const output_file_name = output_dataset_name + ".h5";
   unsigned int vec_size              = (unsigned int)vec.size();
 
   // Get the size of the existing dataset

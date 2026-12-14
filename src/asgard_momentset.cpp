@@ -9,10 +9,8 @@ moments_list::moments_list() {
 }
 
 bool moments_list::have_all_dimension(int const dims) const {
-  for (auto const &m : moms_)
-    if (m.num_dims() != dims)
-      return false;
-  return true;
+  return std::all_of(moms_.begin(), moms_.end(),
+                     [&](auto const &m)-> bool { return m.num_dims() == dims; });
 }
 
 std::vector<moment_id>

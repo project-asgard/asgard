@@ -344,7 +344,7 @@ int main(int argc, char** argv)
   }
 
   // get the number of velocity dimensions, defaults to 1
-  int const vdims = options.extra_cli_value_group<P>({"-dv", "-vdims"}).value_or(1);
+  int const vdims = options.extra_cli_value_group<int>({"-dv", "-vdims"}).value_or(1);
 
   // the discretization_manager takes in a pde and handles sparse-grid construction
   // separable and non-separable operators, holds the current state, etc.

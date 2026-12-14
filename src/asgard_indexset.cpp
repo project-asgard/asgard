@@ -282,7 +282,7 @@ void remap_data(int const block_size, indexset const& iset_old, indexset const &
   int64_t iold = 0;
   int64_t inew = 0;
 
-  enum class index_relation
+  enum class index_relation : std::uint8_t
   {
     asameb,
     abeforeb,

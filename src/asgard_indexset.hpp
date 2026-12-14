@@ -213,7 +213,7 @@ public:
   indexset(int num_dimensions, std::vector<int> &&indexes)
       : num_dimensions_(num_dimensions), indexes_(std::move(indexes))
   {
-    assert(indexes.size() % num_dimensions_ == 0);
+    assert(indexes_.size() % num_dimensions_ == 0);
     num_indexes_ = static_cast<int64_t>(indexes_.size() / num_dimensions_);
   }
 

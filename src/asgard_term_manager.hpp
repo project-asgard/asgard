@@ -64,7 +64,7 @@ struct term_manager
    * a separate manager class, but that would be used only in the initial
    * conditions and then repeatedly passed into every single call here.
    */
-  term_manager(prog_opts const &opts, pde_domain<P> const &domain,
+  term_manager(prog_opts const &options, pde_domain<P> const &domain,
                pde_scheme<P> &pde, sparse_grid &&grid_in);
   //! the max level, determines the highest level for operators
   int max_level = 0;
@@ -335,7 +335,7 @@ struct term_manager
   #endif
 
   //! construct term diagonal
-  void make_jacobi(group_id group, std::vector<P> &y) const;
+  void make_jacobi(group_id gid, std::vector<P> &y) const;
 
   //! y = alpha * tme * x + beta * y, assumes workspace has been set (used for boundary conditions)
   void kron_term(term_entry<P> const &tme, P alpha, std::vector<P> const &x, P beta,

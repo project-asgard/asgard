@@ -138,7 +138,7 @@ pde_scheme<P> make_quad_pde(int num_dims, prog_opts options) {
   term_1d<P> diffusion({div, grad});
 
   int const max_level = options.max_level();
-  P const dx = domain.min_cell_size(max_level);
+  P const dx = pde.min_cell_size(max_level);
 
   term_1d<P> penalty = term_penalty<P>(P{1} / dx, boundary_type::bothsides);
 

@@ -245,9 +245,9 @@ void h5manager<P>::read(std::string const &filename, bool silent,
     }
   } // end of sanity check
 
-  std::string subtitle = H5Easy::load<std::string>(file, "subtitle");
-  if (options.subtitle.empty()) // if user has new subtitle, keep it, else set from file
+  if (options.subtitle.empty()) { // if user has new subtitle, keep it, else set from file
     options.subtitle = H5Easy::load<std::string>(file, "subtitle");
+  }
   options.default_plotter_view     = H5Easy::load<std::string>(file, "default_plotter_view");
   if (file.exist("default_plotter_colormap"))
     options.default_plotter_colormap = H5Easy::load<std::string>(file, "default_plotter_colormap");

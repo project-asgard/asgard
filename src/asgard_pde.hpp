@@ -954,7 +954,7 @@ struct right_boundary_flux {
   explicit right_boundary_flux(separable_func<P> f)
     : func(std::move(f))
   {
-    rassert(f.is_valid(), "invalid separable function for right boundary flux");
+    rassert(std::get<separable_func<P>>(func).is_valid(), "invalid separable function for right boundary flux");
     chain_level.fill(-1);
   }
   //! create a new term and set the chain levels

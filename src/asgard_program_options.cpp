@@ -625,7 +625,7 @@ void prog_opts::process_file(std::string_view const &exec_name)
     if (s.empty())
       return s;
     std::string::size_type be = 0;
-    while (std::isspace(static_cast<unsigned char>(s[be])))
+    while (std::isspace(static_cast<unsigned char>(s[be])) != 0)
       be++;
     std::string::size_type en = s.size() - 1;
     std::string::size_type sharp = s.find('#');
@@ -633,7 +633,7 @@ void prog_opts::process_file(std::string_view const &exec_name)
       en = sharp - 1;
     if (sharp == 0)
       return s;
-    while (en > be and std::isspace(static_cast<unsigned char>(s[en])))
+    while (en > be and std::isspace(static_cast<unsigned char>(s[en])) != 0)
       en--;
     return s.substr(be, en - be + 1);
   };

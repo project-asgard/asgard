@@ -333,7 +333,7 @@ void term_manager<P>::lump_sources()
       for (int ib : indexrange(source_groups[i].bc_range))
         if (is_active(bcs[ib]))
           bcs[ib].ilump = iend++;
-      source_groups[i].lump_range = irange(ibegin, iend);
+      group.lump_range = irange(ibegin, iend);
       ibegin = iend;
     }
   } else { // no groups, lump everything together
@@ -685,8 +685,10 @@ void term_manager<P>::build_const_terms(int const tid, precon_method precon, P a
 
 template<typename P>
 void term_manager<P>::rebuild_term1d(
-    term_entry<P> &tentry, int const dim, int level, precon_method, P, bool merge_with_interp)
+    term_entry<P> &tentry, int const dim, int level, precon_method prec, P, bool merge_with_interp)
 {
+  std::ignore = prec;
+
   int const n = hier.degree() + 1;
   auto &t1d   = tentry.tmd.dim(dim);
 

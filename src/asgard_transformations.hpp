@@ -88,7 +88,7 @@ struct legendre_basis {
                          std::vector<P> const &raw) const;
   //! raw2 is multiplied by raw1 and then those are projected as above
   std::vector<P> project(bool is_interior, int level, P dsqrt,
-                         std::vector<P> const &raw1, std::vector<P> &raw2) const;
+                         std::vector<P> const &raw_data1, std::vector<P> &raw_data2) const;
   //! project the constant onto the legendre basis
   std::vector<P> project(int level, P dsqrt, P alpha) const;
 };

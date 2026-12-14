@@ -706,8 +706,8 @@ protected:
   //! recompute the moments locally, assuming moments are set, i.e., has_moments() is true
   void compute_moments_local(group_id gid, std::vector<precision> const &f) const;
   //! computes the right-hand-side of the ode, templated version
-  void ode_rhs_base(group_id gid, precision time, std::vector<precision> const &current,
-                    std::vector<precision> &R) const;
+  void ode_rhs_base(group_id gid, precision time, std::vector<precision> const &x,
+                    std::vector<precision> &y) const;
   //! computes next = current + scale_terms * F(x) + scale_src * sources(time)
   void ode_euler_base(group_id gid, precision time, std::vector<precision> const &current,
                       terms_scale term_scal, sources_scale source_scal,

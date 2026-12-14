@@ -50,7 +50,7 @@ reconstruct_solution::reconstruct_solution(
     // the wavs coefficients are contiguous for a given wavelet
     // but the basis_value() will access in a different pattern
     // hence we transpose the data for faster simd use later on
-    auto w = wleft;
+    double *w = wleft;
     for (auto i : indexof<int>(pdof_))
       for (auto j : indexof<int>(pdof_))
         *w++ = wavs[j][i];
@@ -98,7 +98,7 @@ void reconstruct_solution::cell_centers(double x[]) const
       else
       {
         double p2l2 = static_cast<double>(fm::ipow2_log2(p));
-        xn[i][d]    = slope[d] * ((0.5 + p) / double(p2l2) - 1.0) + shift[d];
+        xn[i][d]    = slope[d] * ((0.5 + p) / p2l2 - 1.0) + shift[d];
       }
     }
   }
@@ -352,7 +352,8 @@ reconstruct_solution::basis_value(int const p[], double const x[],
       double *vals = scratch[d];
       if (p[d] == 0)
       { // Legendre basis, using recurence relationship
-        double lmm = 1.0, lm = xn[d];
+        double lmm = 1.0;
+        double lm = xn[d];
         vals[0] = 1.0;
         vals[1] = lm * wavelets[1];
         for (int n = 2; n < pdof_; n++)
