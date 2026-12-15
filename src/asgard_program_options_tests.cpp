@@ -503,7 +503,7 @@ void misc_opts()
     tassert(degree_to_string(1).find("linear") != std::string::npos);
     tassert(degree_to_string(2).find("quadratic") != std::string::npos);
     tassert(degree_to_string(3).find("cubic") != std::string::npos);
-    tassert(degree_to_string(7).find("72") != std::string::npos);
+    tassert(degree_to_string(7).find('7') != std::string::npos);
   }
   {
     current_test name_("utility methods");
