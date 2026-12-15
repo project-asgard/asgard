@@ -110,7 +110,7 @@ public:
   }
 
   //! overwrites the dimension lengths, defaults is (0, 1) in each direction
-  void set(std::vector<domain_range> list)
+  void set(std::vector<domain_range> const &list)
   {
     rassert(list.size() == static_cast<size_t>(num_dims_),
             "provided number of domain_range entries does not match the number of dimensions");

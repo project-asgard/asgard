@@ -48,7 +48,7 @@ inline bool asgard_all_tests  = true;  // reports total result of all tests
 namespace asgard {
 
 struct all_tests {
-  all_tests(std::string cname, std::string longer = "") : name(std::move(cname)) {
+  all_tests(std::string cname, std::string const &longer = "") : name(std::move(cname)) {
     if (mpi::is_world_rank(0)) {
       std::cout << "\n ------------------------------------------------------------------------------ \n";
       std::cout << "    " << name << longer << "\n";
