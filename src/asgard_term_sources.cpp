@@ -574,7 +574,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
     compute->fill_zeros(num_entries, y);
 
   indexrange isrng = (group == group_id::all()) ? indexrange(sources)
-                                                : source_groups[group()].source_range;
+                                                : indexrange(source_groups[group()].source_range);
 
   for (int is : isrng) {
     auto const &src = sources[is];
@@ -611,7 +611,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
   }
 
   indexrange ibrng = (group == group_id::all()) ? indexrange(bcs)
-                                                : source_groups[group()].bc_range;
+                                                : indexrange(source_groups[group()].bc_range);
 
   for (int ib : ibrng) {
     auto &bc = bcs[ib]; // non-const for the time-dependent case
@@ -740,7 +740,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
   }
 
   indexrange irng = (group == group_id::all()) ? indexrange(0, num_lumped)
-                                               : source_groups[group()].lump_range;
+                                               : indexrange(source_groups[group()].lump_range);
 
   if (not gpu_swork.empty())
   {

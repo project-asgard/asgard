@@ -1338,7 +1338,7 @@ void term_manager<P>::assign_compute_resources()
       }
 
       indexrange sgroup = (gid == -1) ? indexrange(sources)
-                                      : source_groups[gid].source_range;
+                                      : indexrange(source_groups[gid].source_range);
 
       for (auto is : sgroup) {
         auto const &src = sources[is];
