@@ -281,7 +281,7 @@ public:
   //! create an empty moment list
   momentset_gpu() = default;
   //! create the new set with the given number of moments
-  momentset_gpu(int num_moments) : moms_(num_moments) {}
+  explicit momentset_gpu(int num_moments) : moms_(num_moments) {}
 
   //! returns the number of stored moments
   size_t size() const { return moms_.size(); }

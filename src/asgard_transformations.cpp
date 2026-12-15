@@ -1078,12 +1078,13 @@ void hierarchy_manipulator<P>::col_project_vol(
   // number of rows in the extended pattern used for scratch space
   int const lrows = fm::ipow2(level + 1) - 2; // using power series law
 
-  int threadid = 0;
 #pragma omp parallel
   {
-    int tid;
-#pragma omp critical
-    tid = threadid++;
+    #ifdef _OPENMP
+    int tid = omp_get_thread_num();
+    #else
+    int tid = 0;
+    #endif
 
     // setup scratch space, 5 matrices are needed for tri-diagonal alg.
     // the diag algorithm uses fewer entries, but we resize to the large one

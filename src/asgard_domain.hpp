@@ -88,11 +88,11 @@ public:
     check_init();
   }
   //! create a domain with given range in each dimension
-  pde_domain(std::vector<domain_range> list)
+  pde_domain(std::vector<domain_range> const &list)
     : num_dims_(static_cast<int>(list.size()))
   {
     check_init();
-    this->set(std::move(list));
+    this->set(list);
   }
   //! create a canonical domain for the given number of dimensions
   pde_domain(position_dims pos, velocity_dims vel,
