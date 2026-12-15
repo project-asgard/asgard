@@ -206,7 +206,7 @@ struct solver_manager
   //! default constructor, probably not the best idea
   solver_manager() = default;
   //! create a new solver
-  solver_manager(prog_opts const &options)
+  explicit solver_manager(prog_opts const &options)
   {
     rassert(options.solver, "steady state and implicit time-stepping require a solver, e.g., "
             "'-sv direct' or '-sv gmres -ist 1.E-6 -isi 300 -isn 50 "

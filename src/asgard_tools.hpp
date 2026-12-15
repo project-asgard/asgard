@@ -211,7 +211,7 @@ inline null_timer timer;
 struct time_event
 {
   //! \brief Constructor, start timing.
-  time_event(std::string const &event_name)
+  explicit time_event(std::string const &event_name)
       : event_name_(timer.start(event_name)), flops(-1)
   {}
   //! \brief Constructor, start timing for flop count.
@@ -276,7 +276,7 @@ inline std::string split_style(int64_t num) {
 
 //! writes a vector-like to cout using range-based for-loop
 template<typename range_like>
-void dump(range_like const &x, std::string message = "") {
+void dump(range_like const &x, std::string const &message = "") {
   if (message.empty())
     std::cout << " ------- dumping ------------ \n";
   else
@@ -287,7 +287,7 @@ void dump(range_like const &x, std::string message = "") {
 }
 //! writes an array/pointer to cout using range-based for-loop
 template<typename P>
-void dump(int n, P const x[], std::string message = "") {
+void dump(int n, P const x[], std::string const &message = "") {
   if (message.empty())
     std::cout << " ------- dumping ------------ \n";
   else
@@ -385,13 +385,13 @@ struct index_iterator
     ++value_;
     return *this;
   }
-  index_iterator &operator++(int) { return index_iterator{value_++}; }
+  index_iterator operator++(int) { return index_iterator{value_++}; }
   index_iterator &operator--()
   {
     --value_;
     return *this;
   }
-  index_iterator &operator--(int) { return index_iterator{value_--}; }
+  index_iterator operator--(int) { return index_iterator{value_--}; }
 
   idx_type value_;
 };
@@ -436,16 +436,16 @@ template<typename idx_type = int64_t>
 struct indexof
 {
   template<typename vector_type>
-  indexof(vector_type const &f)
+  explicit indexof(vector_type const &f)
       : beg_(0), end_(static_cast<idx_type>(f.size()))
   {}
-  indexof(int num)
+  explicit indexof(int num)
       : beg_(0), end_(static_cast<idx_type>(num))
   {}
-  indexof(int64_t num)
+  explicit indexof(int64_t num)
       : beg_(0), end_(static_cast<idx_type>(num))
   {}
-  indexof(size_t num)
+  explicit indexof(size_t num)
       : beg_(0), end_(static_cast<idx_type>(num))
   {}
   template<typename cidx_type>
@@ -477,17 +477,17 @@ struct indexrange
   indexrange() : beg_(0), end_(0) {}
 
   template<typename range_type>
-  indexrange(range_type const &r)
+  explicit indexrange(range_type const &r)
       : beg_(r.begin()), end_(r.end())
   {}
   indexrange(idx_type b, idx_type e)
       : beg_(b), end_(e)
   {}
-  indexrange(int e)
+  explicit indexrange(int e)
       : beg_(0), end_(e)
   {}
   template<typename T>
-  indexrange(std::vector<T> const &vec)
+  explicit indexrange(std::vector<T> const &vec)
       : beg_(0), end_(static_cast<idx_type>(vec.size()))
   {}
 
@@ -523,7 +523,7 @@ public:
     assert(e >= b);
   }
   //! create a new range from zero to the given end
-  irange(int e)
+  explicit irange(int e)
     : begin_(0), end_(e)
   {
     assert(e >= 0);

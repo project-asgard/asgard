@@ -560,13 +560,13 @@ void moment_manager<P>::cache_moments(
     interpolation_manager<P> const &interp, kronmult::workspace<P> &work) const
 {
   // Compute moments on hierarchical grid
-  bool has_poisson = false;
+  bool has_poiss = false;
   if (group == group_id::all()) { // do all moments
     tools::time_event performance_("cache all moments");
     for (auto mid : raw_moments_) {
       if (mid == moment_id::unset()) continue;
       if (needs_poisson(mid))
-        has_poisson = true;
+        has_poiss = true;
       else
         mcompute(grid, mid, state, raw_vals.get(mid));
       full_level.get(mid).resize(0);
@@ -576,13 +576,13 @@ void moment_manager<P>::cache_moments(
     for (auto mid = first_in(group, raw_moments_);
          *mid != moment_id::unset(); mid++) {
       if (needs_poisson(*mid))
-        has_poisson = true;
+        has_poiss = true;
       else
         mcompute(grid, *mid, state, raw_vals.get(*mid));
       full_level.get(*mid).resize(0);
     }
   }
-  if (has_poisson) solve_poisson(grid, conn, hier, interp, work);
+  if (has_poiss) solve_poisson(grid, conn, hier, interp, work);
 
   // Poisson moments are already interpolated if they were computed on GPU
   auto skip_poisson = [&](moment_id mid) -> bool {
@@ -808,14 +808,14 @@ void moment_manager<P>::compute_interps(
     kronmult::workspace<P> &work) const
 {
   size_t const num_entries = interp.it1.size();
-  bool has_poisson = false;
+  bool has_poiss = false;
   for (auto const &id : ids) {
     if (needs_poisson(id))
-      has_poisson = true;
+      has_poiss = true;
     else
       cache_moment(id, grid, state);
   }
-  if (has_poisson) {
+  if (has_poiss) {
     std::visit([&](auto &p) {
       if constexpr (not std::is_same_v<std::decay_t<decltype(p)>, std::monostate>)
         cache_moment(p.moment0(), grid, state);

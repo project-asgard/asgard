@@ -323,12 +323,10 @@ int gmres<P>::solve(
   basis.resize(static_cast<int64_t>(n) * (max_inner_ + 1));
 
   int num_apply = 0;
-
   int outer_iterations = 0;
-  int krylov_size = 0;
 
-  P inner_res = 0.;
   P outer_res = tolerance_ + 1.0;
+
   while (outer_res > tolerance_ and outer_iterations < max_outer_)
   {
     std::copy(rhs.begin(), rhs.end(), basis.begin());
@@ -336,7 +334,7 @@ int gmres<P>::solve(
     apply_precon(basis.data());
     ++num_apply;
 
-    inner_res = fm::nrm2(n, basis.data());
+    P inner_res = fm::nrm2(n, basis.data());
 
     if constexpr (use_asgard_blas)
       fm::scal_omp(n, P{1} / inner_res, basis.data());
@@ -345,7 +343,7 @@ int gmres<P>::solve(
 
     krylov_sol[0] = inner_res;
 
-    krylov_size = 1; // krylov basis size is already 1
+    int krylov_size = 1; // krylov basis size is already 1
     while (inner_res > tolerance_ and krylov_size < max_inner_)
     {
       P *r = basis.data() + static_cast<int64_t>(n) * krylov_size;

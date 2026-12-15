@@ -252,7 +252,7 @@ struct preconditioner_data {
   //! default constructor
   preconditioner_data() = default;
   //! set the method for the precondioner
-  preconditioner_data(precon_method precon) {
+  explicit preconditioner_data(precon_method precon) {
     if (precon == precon_method::jacobi) {
       data.template emplace<std::vector<P>>();
       #ifdef ASGARD_USE_GPU

@@ -519,8 +519,6 @@ public:
        kronmult::workspace<P> &work) const
   {
     tools::time_event perf_("interpolation term-gpu");
-    std::vector<P> &t1 = cpu_it1[dev()];
-    std::vector<P> &t2 = cpu_it2[dev()];
     gpu::vector<P> &gpu_t1 = gpu_it1[dev()];
     gpu::vector<P> &gpu_t2 = gpu_it2[dev()];
 
@@ -560,6 +558,9 @@ public:
           nodal2wav(dev, grid, conn, alpha, gpu_t2, beta, y, work, gpu_t1);
       }
     } else {
+      std::vector<P> &t1 = cpu_it1[dev()];
+      std::vector<P> &t2 = cpu_it2[dev()];
+
       std::vector<P> const &nodal = [&]() -> std::vector<P> const &
         {
           if (plan.uses_field()) {
@@ -757,7 +758,7 @@ private:
         return "nodal2hier (full)";
       else
         return "nodal2hier (hybrid)";
-    } else if constexpr (operation == method::nodal2wav) {
+    } else { // if constexpr (operation == method::nodal2wav) {
       if constexpr (imode == interp_dims::full)
         return "nodal2wav (full)";
       else
@@ -778,7 +779,7 @@ private:
         return "nodal2hier-gpu (full)";
       else
         return "nodal2hier-gpu (hybrid)";
-    } else if constexpr (operation == method::nodal2wav) {
+    } else { // if constexpr (operation == method::nodal2wav) {
       if constexpr (imode == interp_dims::full)
         return "nodal2wav-gpu (full)";
       else

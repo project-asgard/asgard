@@ -79,7 +79,7 @@ public:
     length_.fill(0);
   }
   //! create a canonical domain for the given number of dimensions
-  pde_domain(int num_dimensions)
+  explicit pde_domain(int num_dimensions)
     : num_dims_(num_dimensions)
   {
     xleft_.fill(0);
@@ -92,7 +92,7 @@ public:
     : num_dims_(static_cast<int>(list.size()))
   {
     check_init();
-    this->set(list);
+    this->set(std::move(list));
   }
   //! create a canonical domain for the given number of dimensions
   pde_domain(position_dims pos, velocity_dims vel,
@@ -106,7 +106,7 @@ public:
     length_.fill(1);
 
     if (list.size() > 0)
-      this->set(list);
+      this->set(std::move(list));
   }
 
   //! overwrites the dimension lengths, defaults is (0, 1) in each direction

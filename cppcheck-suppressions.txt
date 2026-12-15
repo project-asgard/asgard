@@ -1,0 +1,17 @@
+invalidLifetime
+danglingLifetime
+passedByValue
+noExplicitConstructor
+uninitMemberVar
+variableScope
+unpreciseMathCall
+uselessCallsSubstr
+useStlAlgorithm
+unreadVariable
+internalAstError
+iterators3
+truncLongCastAssignment
+constParameterReference
+knownConditionTrueFalse
+cstyleCast
+shiftTooManyBits

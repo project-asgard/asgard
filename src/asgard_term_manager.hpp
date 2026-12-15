@@ -270,8 +270,7 @@ struct term_manager
     if (workspace_grid_gen == grid.generation())
       return;
 
-    int const block_size = fm::ipow(basis.pdof, grid.num_dims());
-    int64_t num_entries  = block_size * grid.num_indexes();
+    int64_t num_entries  = grid.num_dof();
 
     kwork.w1.resize(num_entries);
     kwork.w2.resize(num_entries);

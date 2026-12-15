@@ -314,7 +314,7 @@ void discretization_manager<precision>::set_initial_condition()
 
   bool keep_refining = true;
 
-  constexpr precision time = 0;
+  constexpr precision time_ = 0;
 
   int iterations = 0;
   while (keep_refining)
@@ -322,7 +322,7 @@ void discretization_manager<precision>::set_initial_condition()
     state.resize(terms.num_dof());
 
     if (initial_md_)
-      terms.interp(grid, terms.conn, time,
+      terms.interp(grid, terms.conn, time_,
                    1, initial_md_, 0, state.data(), // 1 * initial_md_ + 0 * state -> state
                    terms.kwork);
     else
@@ -334,7 +334,7 @@ void discretization_manager<precision>::set_initial_condition()
       terms.rebuild_mass_matrices();
 
       terms.hier.template project_separable<data_mode::increment>
-            (initial_sep_[i], grid, terms.lmass, time, 1, state.data());
+            (initial_sep_[i], grid, terms.lmass, time_, 1, state.data());
     }
 
     if (refinement) {

@@ -329,7 +329,7 @@ sparse_grid::sparse_grid(prog_opts const &options)
   std::fill(level_.begin(), level_.end(), 0);
   std::fill(max_index_.begin(), max_index_.end(), 0);
 
-  indexset iset = [&]() -> indexset {
+  indexset lset = [&]() -> indexset {
     switch (gtype)
     {
       case grid_type::dense:
@@ -341,7 +341,7 @@ sparse_grid::sparse_grid(prog_opts const &options)
     };
   }();
 
-  int const numd = iset.num_dimensions();
+  int const numd = lset.num_dimensions();
 
   assert(!!options.degree);
   block_size_ = fm::ipow(options.degree.value() + 1, numd);
@@ -358,24 +358,24 @@ sparse_grid::sparse_grid(prog_opts const &options)
     }
   }
 
-  int64_t const num_iset = iset.num_indexes();
-  int64_t num_indexes    = 0;
+  int64_t const num_iset = lset.num_indexes();
+  int64_t num_idx        = 0;
   for (int64_t i = 0; i < num_iset; i++)
   {
-    int const *p = iset[i];
+    int const *p = lset[i];
     int64_t n = 1;
     for (int d = 0; d < numd; d++)
       n *= (p[d] < 2) ? 1 : fm::ipow2(p[d] - 1);
-    num_indexes += n;
+    num_idx += n;
   }
 
-  std::vector<int> idx_raw(num_indexes * numd);
-  span2d<int> idx(numd, num_indexes, idx_raw.data());
+  std::vector<int> idx_raw(num_idx * numd);
+  span2d<int> idx(numd, num_idx, idx_raw.data());
   int64_t ii = 0;
   for (int64_t i = 0; i < num_iset; i++)
   {
     std::array<int, max_num_dimensions> offsets;
-    int const *p = iset[i];
+    int const *p = lset[i];
     for (int d = 0; d < numd; d++)
       offsets[d] = (p[d] < 2) ? 1 : fm::ipow2(p[d] - 1);
 
@@ -465,10 +465,10 @@ indexset sparse_grid::make_level_set(std::vector<int> const &levels)
   }
 }
 
-void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector<istatus> &marked)
+void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector<istatus> const &marked)
 {
   tools::time_event refining("grid refining");
-  int const num_dims = iset_.num_dimensions();
+  int const numd = iset_.num_dimensions();
 
   int64_t const num = iset_.num_indexes();
 
@@ -487,8 +487,8 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
         // refining but only if the children are missing
         bool has_missing = false;
         std::array<int, max_num_dimensions> idx;
-        std::copy_n(iset_[i], num_dims, idx.data());
-        for (int d : iindexof(num_dims)) {
+        std::copy_n(iset_[i], numd, idx.data());
+        for (int d : iindexof(numd)) {
           idx[d] *= 2; // set the index to the first child
           if (idx[d] >= max_index_[d]) { // reached max-level, ignore this dimension
             idx[d] /= 2; // reset the index
@@ -526,9 +526,9 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
         continue;
 
       std::array<int, max_num_dimensions> idx;
-      std::copy_n(iset_[i], num_dims, idx.data());
+      std::copy_n(iset_[i], numd, idx.data());
 
-      for (int d : iindexof(num_dims)) {
+      for (int d : iindexof(numd)) {
         if (idx[d] == 0)
           continue;
 
@@ -549,7 +549,7 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
     stat.front() = istatus::keep;
 
   // count an upper bound for the new nodes
-  int const num_family = 1 + 2 * num_dims; // self + kids
+  int const num_family = 1 + 2 * numd; // self + kids
   int64_t reserve = 0;
   for (int64_t i = 0; i < num; i++)
   {
@@ -560,7 +560,7 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
       case istatus::refine:
         {
           bool valid_kid = false;
-          for (int d : iindexof(num_dims)) {
+          for (int d : iindexof(numd)) {
             int const kid = 2 * iset_[i][d];
             if (kid < max_index_[d]) { // enforce the max-level
               valid_kid = true;
@@ -578,28 +578,28 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
 
   // assign new memory for the kept + refined nodes
   std::vector<int> update;
-  update.reserve(num_dims * reserve);
+  update.reserve(numd * reserve);
   for (int64_t i = 0; i < num; i++)
   {
-    std::array<int, max_num_dimensions> idx;
-
     switch (stat[i]) {
       case istatus::keep:
-        update.insert(update.end(), iset_[i], iset_[i] + num_dims);
+        update.insert(update.end(), iset_[i], iset_[i] + numd);
         break;
       case istatus::refine:
         {
-          update.insert(update.end(), iset_[i], iset_[i] + num_dims);
-          std::copy_n(iset_[i], num_dims, idx.data());
-          for (int d : iindexof(num_dims)) {
+          std::array<int, max_num_dimensions> idx;
+
+          update.insert(update.end(), iset_[i], iset_[i] + numd);
+          std::copy_n(iset_[i], numd, idx.data());
+          for (int d : iindexof(numd)) {
             idx[d] *= 2;
             if (idx[d] >= max_index_[d]) { // enforce the max-level
               idx[d] = iset_[i][d];
               continue;
             }
-            update.insert(update.end(), idx.data(), idx.data() + num_dims);
+            update.insert(update.end(), idx.data(), idx.data() + numd);
             idx[d] += 1;
-            update.insert(update.end(), idx.data(), idx.data() + num_dims);
+            update.insert(update.end(), idx.data(), idx.data() + numd);
             idx[d] = iset_[i][d];
           }
         }
@@ -609,7 +609,7 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
     }
   }
 
-  indexset inew = make_index_set(span2d<int>(num_dims, update));
+  indexset inew = make_index_set(span2d<int>(numd, update));
 
   inew += compute_ancestry_completion(inew, hierarchy);
 
@@ -623,7 +623,7 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
     change = true;
   } else {
     for (int64_t i = 0; i < num; i++) {
-      for (int d : iindexof(num_dims)) {
+      for (int d : iindexof(numd)) {
         if (inew[i][d] != iset_[i][d]) {
           change = true;
           break;
@@ -645,16 +645,16 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
     map_[i] = iset_.find(inew[i]);
   }
 
-  std::fill_n(level_.begin(), num_dims, 0);
+  std::fill_n(level_.begin(), numd, 0);
 
   #pragma omp parallel
   {
     std::array<int, max_num_dimensions> mylvl;
-    std::fill_n(mylvl.begin(), num_dims, 0);
+    std::fill_n(mylvl.begin(), numd, 0);
 
     #pragma omp for
     for (int64_t i = 0; i < num_new; i++) {
-      for (int d = 0; d < num_dims; d++) {
+      for (int d = 0; d < numd; d++) {
         int const l = (inew[i][d] == 0) ? 0 : (1 + fm::intlog2(inew[i][d]));
         mylvl[d] = std::max(mylvl[d], l);
       }
@@ -662,7 +662,7 @@ void sparse_grid::refine(connect_1d const &hierarchy, strategy mode, std::vector
 
     #pragma omp critical
     {
-      for (int d = 0; d < num_dims; d++)
+      for (int d = 0; d < numd; d++)
         level_[d] = std::max(level_[d], mylvl[d]);
     }
   }
@@ -724,9 +724,9 @@ void sparse_grid::subgrid(int dim, int pdof, sparse_grid &sgrid, std::vector<int
     if (iset_[i][dim] == 0)
       num_reduced++;
 
-  std::vector<int> indexes(num_reduced * (numd - 1));
+  std::vector<int> idxs(num_reduced * (numd - 1));
 
-  int *dest = indexes.data();
+  int *dest = idxs.data();
   for (int64_t i = 0; i < iset_.num_indexes(); i++) {
     if (iset_[i][dim] == 0) {
       int const *src = iset_[i];
@@ -739,7 +739,7 @@ void sparse_grid::subgrid(int dim, int pdof, sparse_grid &sgrid, std::vector<int
     }
   }
 
-  sgrid.iset_  = indexset(numd - 1, std::move(indexes));
+  sgrid.iset_  = indexset(numd - 1, std::move(idxs));
   sgrid.dsort_ = dimension_sort(sgrid.iset_);
 
   sgrid.generation_ = generation_;

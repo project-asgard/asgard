@@ -34,7 +34,7 @@ struct permutes
   //! \brief Empty permutation list.
   permutes() = default;
   //! \brief Initialize the permutations.
-  permutes(int num_dims);
+  explicit permutes(int num_dims);
   //! \brief Create uniform transformation, only lower or upper.
   permutes(int num_dims, conn_fill same_fill);
   //! Creates a transformation with the specified active and flux directions.

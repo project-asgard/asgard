@@ -810,12 +810,13 @@ void hierarchy_manipulator<P>::col_project_full(P const *trans,
   // the column patters is actually denser ... need to pad
   // or use a completely different algorithm ....
 
-  int threadid = 0;
 #pragma omp parallel
   {
-    int tid;
-#pragma omp critical
-    tid = threadid++;
+    #ifdef _OPENMP
+    int tid = omp_get_thread_num();
+    #else
+    int tid = 0;
+    #endif
 
     // scratch space per thread-id
     colblocks[tid].resize(5 * pdof * pdof);

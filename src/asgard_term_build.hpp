@@ -35,7 +35,7 @@ struct term_entry {
   //! make default entry, needs to be re-initialized
   term_entry() = default;
   //! initialize the entry with the given term
-  term_entry(term_md<P> tin);
+  explicit term_entry(term_md<P> tin);
   //! resource (mpi-rank/gpu) that will own this term
   resource rec;
   //! the term, moved from the pde definition

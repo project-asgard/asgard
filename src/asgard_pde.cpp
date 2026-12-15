@@ -388,13 +388,13 @@ void pde_scheme<P>::process(operators::simple_bgk_collisions bgkc)
 
   P const nu = static_cast<P>(bgkc.nu);
 
-  int const num_dims = domain_.num_dims();
+  int const numd = domain_.num_dims();
 
   // int const num_pos = domain_.num_pos();
 
   // TODO: merge these into a single if-def
   #ifdef ASGARD_USE_GPU
-  std::ignore = num_dims;
+  std::ignore = numd;
   #endif
 
   if constexpr (std::is_same_v<opmode, term_md<P>>) {
@@ -539,7 +539,7 @@ void pde_scheme<P>::process(operators::simple_bgk_collisions bgkc)
       std::vector<P> const &m1 = moments[im1];
       std::vector<P> const &m2 = moments[im2];
 
-      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / num_dims;
+      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / numd;
 
       #pragma omp parallel
       {
@@ -624,7 +624,7 @@ void pde_scheme<P>::process(operators::simple_bgk_collisions bgkc)
       std::vector<P> const &m20 = moments[im20];
       std::vector<P> const &m02 = moments[im02];
 
-      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / num_dims;
+      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / numd;
 
       #pragma omp parallel
       {
@@ -729,7 +729,7 @@ void pde_scheme<P>::process(operators::simple_bgk_collisions bgkc)
       std::vector<P> const &m020 = moments[im020];
       std::vector<P> const &m002 = moments[im002];
 
-      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / num_dims;
+      int64_t const num_indexes = static_cast<int64_t>(indexes.size()) / numd;
 
       #pragma omp parallel
       {

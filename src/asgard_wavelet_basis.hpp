@@ -190,7 +190,7 @@ class canonical_integrator
 {
 public:
   //! Create and store the quadratures for (-1, 0) and (0, 1)
-  canonical_integrator(int const degree_in) : degree_(degree_in)
+  explicit canonical_integrator(int const degree_in) : degree_(degree_in)
   {
     auto [fkxl, fkwl] = legendre_weights(2 * degree_ + 1, -1, 0);
     auto [fkxr, fkwr] = legendre_weights(2 * degree_ + 1, 0, 1);

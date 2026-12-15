@@ -77,19 +77,19 @@ void reconstruct_solution::set_domain_bounds(double const amin[], double const a
 
 void reconstruct_solution::cell_centers(double x[]) const
 {
-  span2d<double> xn(num_dimensions(), num_cells(), x);
+  int const numd = num_dims();
+  span2d<double> xn(numd, num_cells(), x);
 
-  int const &num_dimensions = cells_.num_dimensions();
   std::array<double, max_num_dimensions> slope;
 
   ASGARD_OMP_SIMD
-  for (int d = 0; d < num_dimensions; d++)
+  for (int d = 0; d < numd; d++)
     slope[d] = 1.0 / inv_slope[d];
 
   #pragma omp parallel for
   for (int i = 0; i < num_cells(); i++)
   {
-    for (auto d : indexof<int>(num_dimensions))
+    for (auto d : indexof<int>(numd))
     {
       int p    = cells_[i][d];
 
@@ -144,22 +144,22 @@ vector2d<int> reconstruct_solution::compute_dag_down() const
 {
   int constexpr max_1d_kids = 2; // change for a different hierarchy
 
-  int const num_dims      = cells_.num_dimensions();
-  int64_t const num_cells = cells_.num_indexes();
+  int const numd     = num_dims();
+  int64_t const numc = num_cells();
 
-  vector2d<int> kids(num_dims * max_1d_kids, num_cells);
+  vector2d<int> kids(numd * max_1d_kids, numc);
 
 #pragma omp parallel
 {
   std::array<int, max_num_dimensions> kid;
 
 #pragma omp for
-  for (int64_t i = 0; i < num_cells; i++)
+  for (int64_t i = 0; i < numc; i++)
   {
-    std::copy_n(cells_[i], num_dims, kid.data());
+    std::copy_n(cells_[i], numd, kid.data());
     int *family = kids[i];
 
-    for (int j = 0; j < num_dims; j++)
+    for (int j = 0; j < numd; j++)
     {
       int const current = kid[j];
       if (current == 0)
@@ -176,7 +176,7 @@ vector2d<int> reconstruct_solution::compute_dag_down() const
         *family++ = cells_.find(kid);
       }
       kid[j] = current;
-    } // for j - num_dims
+    } // for j - numd
   } // #pragma omp for
 } // #pragma omp parallel
   return kids;
@@ -184,21 +184,22 @@ vector2d<int> reconstruct_solution::compute_dag_down() const
 
 std::pair<std::vector<int>, int> reconstruct_solution::compute_levels() const
 {
-  int num_dimensions = cells_.num_dimensions();
-  int64_t num_cells  = cells_.num_indexes();
+  int64_t const numc  = cells_.num_indexes();
 
   auto level1d = [](int p) -> int {
     return fm::intlog2(p) + ((p > 0) ? 1 : 0);
   };
 
-  std::vector<int> level(num_cells);
+  std::vector<int> level(numc);
   int max_level = 0;
   #pragma omp parallel
   {
+    int const numd = num_dims();
+
     int local_max = 0;
 
     #pragma omp for schedule(static)
-    for (int64_t i = 0; i < num_cells; i++)
+    for (int64_t i = 0; i < numc; i++)
     {
       int const *p = cells_[i];
 
@@ -206,7 +207,7 @@ std::pair<std::vector<int>, int> reconstruct_solution::compute_levels() const
       if (local_max < l)
         local_max = l;
       level[i] = l;
-      for (int j = 1; j < num_dimensions; j++) {
+      for (int j = 1; j < numd; j++) {
         l = level1d(p[j]);
         if (local_max < l)
           local_max = l;
@@ -231,11 +232,11 @@ void reconstruct_solution::build_tree()
   vector2d<int> kids      = compute_dag_down();
   auto [level, max_level] = compute_levels();
 
-  int max_kids      = static_cast<int>(kids.stride());
-  int64_t num_cells = cells_.num_indexes();
-  vector2d<int> tree(max_kids, std::vector<int>(max_kids * num_cells, -1));
+  int max_kids = static_cast<int>(kids.stride());
+  int64_t numc = num_cells();
+  vector2d<int> tree(max_kids, std::vector<int>(max_kids * numc, -1));
 
-  std::vector<bool> free(num_cells, true);
+  std::vector<bool> free(numc, true);
 
   // monkey business here:
   // monkeys are cute animals that are very good at moving around the branches
@@ -279,7 +280,7 @@ void reconstruct_solution::build_tree()
 
     next_root = -1;
     int next_level = 32;
-    for (int64_t i = 0; i < num_cells; i++){
+    for (int64_t i = 0; i < numc; i++){
       if (free[i] and level[i] < next_level){
         next_root  = i;
         next_level = level[i];
@@ -287,11 +288,11 @@ void reconstruct_solution::build_tree()
     }
   }
 
-  pntr.resize(num_cells + 1, 0);
-  for (int64_t i = 0; i < num_cells; i++)
+  pntr.resize(numc + 1, 0);
+  for (int64_t i = 0; i < numc; i++)
     pntr[i + 1] = pntr[i] + std::count_if(tree[i], tree[i] + max_kids, [](int k)->bool{ return (k > -1); });
 
-  indx.resize(std::max(pntr[num_cells], 1));
+  indx.resize(std::max(pntr[numc], 1));
   std::copy_if(tree[0], tree[0] + tree.total_size(), indx.begin(), [](int t)->bool{ return (t > -1); });
 }
 

@@ -645,9 +645,9 @@ void prog_opts::process_file(std::string_view const &exec_name)
   {
     line_num++;
     line = strip_line(line);
-    if (line[0] == '#') // ignore lines starting with '#' (comments)
-      continue;
     if (line.empty())
+      continue;
+    if (line[0] == '#') // ignore lines starting with '#' (comments)
       continue;
     auto pos = line.find(':');
     rassert(pos < line.size(),

@@ -457,7 +457,7 @@ void test_pde_class() {
     tassert(pde.mass().is_identity());
     terror_message(pde.set_mass(mass_md<TestType>{2}),
                    "the mass term must be separable");
-    pde.set_mass({term_volume{2}, term_volume{3}});
+    pde.set_mass(mass_md<TestType>{term_volume{2}, term_volume{3}});
     tassert(not pde.mass().dim(0).is_identity());
     tassert(pde.mass().dim(0).rhs_const() == 2);
     tassert(not pde.mass().dim(1).is_identity());

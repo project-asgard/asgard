@@ -164,7 +164,7 @@ auto diff_inf(vecx const &x, vecy const &y)
   assert(x.size() == static_cast<index>(y.size()));
 
   precision m{0};
-  for (index i = index{0}; i < x.size(); i++)
+  for (index i = index{0}; i < x.size(); ++i)
     m = std::max(m, std::abs(x[i] - y[i]));
   return m;
 }
@@ -200,7 +200,7 @@ auto rmserr(vecx const &x, vecy const &y)
   assert(x.size() == y.size());
 
   precision err{0};
-  for (index i = index{0}; i < x.size(); i++)
+  for (index i = index{0}; i < x.size(); ++i)
   {
     precision const d = x[i] - y[i];
     err += d * d;

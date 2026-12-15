@@ -46,7 +46,7 @@ struct legendre_basis {
   //! create empty basis, nothing is initialized and this will have to be reinitialized
   legendre_basis() = default;
   //! construct a basis for this degree
-  legendre_basis(int degree);
+  explicit legendre_basis(int degree);
   //! polynomial degree of freedom, i.e., degree + 1
   int pdof = 0;
   //! number of quadrature points
@@ -141,7 +141,7 @@ public:
     dmax.fill(0);
   }
   //! set the degree and number of dimensions
-  hierarchy_manipulator(int degree)
+  explicit hierarchy_manipulator(int degree)
       : degree_(degree), quad(make_quadrature<P>(2 * degree_ + 1, -1, 1))
   {
     dmin.fill(0);
