@@ -630,7 +630,7 @@ void term_manager<P>::build_const_terms(int const tid, precon_method precon, P a
 
   bool merging_with_interp = false;
   if ((tmd.is_chain_start() or tmd.is_chain_link())
-       and (static_cast<size_t>(tid + 1) < terms.size())
+       and (static_cast<size_t>(tid) + 1 < terms.size())
         and terms[tid + 1].is_chain_link()
          and terms[tid + 1].is_interpolatory())
   {
@@ -685,9 +685,10 @@ void term_manager<P>::build_const_terms(int const tid, precon_method precon, P a
 
 template<typename P>
 void term_manager<P>::rebuild_term1d(
-    term_entry<P> &tentry, int const dim, int level, precon_method prec, P, bool merge_with_interp)
+    term_entry<P> &tentry, int const dim, int level, precon_method prec, P alpha, bool merge_with_interp)
 {
   std::ignore = prec;
+  std::ignore = alpha;
 
   int const n = hier.degree() + 1;
   auto &t1d   = tentry.tmd.dim(dim);

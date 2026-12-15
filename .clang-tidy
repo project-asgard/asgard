@@ -1,10 +1,14 @@
 Checks: >
   -*,
   bugprone-*,
-  -bugprone-implicit-widening-of-multiplication-result,
   -bugprone-exception-escape,
   -bugprone-easily-swappable-parameters,
+  -bugprone-branch-clone,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-unchecked-optional-access,
   performance-*,
+  -performance-enum-size,
   modernize-*,
   -modernize-use-trailing-return-type,
   -modernize-avoid-c-arrays,
@@ -16,11 +20,20 @@ Checks: >
   -readability-braces-around-statements,
   -readability-else-after-return,
   -readability-function-cognitive-complexity,
-  -readability-static-accessed-through-instance,
   -readability-isolate-declaration,
   -readability-simplify-boolean-expr,
   -readability-uppercase-literal-suffix,
+  -readability-static-accessed-through-instance,
+  -readability-container-size-empty,
+  -readability-function-size,
+  -readability-avoid-nested-conditional-operator,
+  -readability-named-parameter,
 WarningsAsErrors: ''
-#HeaderFilterRegex: '.*'
-#AnalyzeTemporaryDtors: false
 FormatStyle: none
+
+# check the following by commenting out
+#  -bugprone-implicit-widening-of-multiplication-result,
+#  -bugprone-narrowing-conversions,
+#  -bugprone-unchecked-optional-access,
+#  -performance-enum-size,
+#  -readability-named-parameter,

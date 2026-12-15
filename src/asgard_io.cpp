@@ -212,7 +212,7 @@ void h5manager<P>::read(std::string const &filename, bool silent,
 
     std::vector<P> drng = H5Easy::load<std::vector<P>>(file, "domain_range");
 
-    if (drng.size() != static_cast<size_t>(2 * num_dims))
+    if (drng.size() != static_cast<size_t>(2L * num_dims))
       throw std::runtime_error("File corruption detected, mismatch in the provided number of domain ranges");
 
     if (not silent) {

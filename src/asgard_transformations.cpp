@@ -1300,7 +1300,7 @@ void hierarchy_manipulator<P>::prepare_quadrature(int d, int num_cells) const
 
   // if quadrature is already set for the correct level, no need to do anything
   // this assumes that the min/max of the domain does not change
-  if (quad_points[d].size() == static_cast<size_t>(num_quad * num_cells))
+  if (quad_points[d].size() == static_cast<size_t>(num_quad) * static_cast<size_t>(num_cells))
     return;
 
   quad_points[d].resize(num_quad * num_cells);

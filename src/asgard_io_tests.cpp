@@ -59,9 +59,6 @@ template<typename TestType>
 void check_api_hdf5() {
   current_test<TestType> name_("HighFive <-> HDF5");
 
-  // check if the API writes the correct file
-  std::string const output_dataset_name("_asgard_test");
-
   // the golden values
   std::vector<TestType> const gold_vec1{1, 2, 3, 4, 5};
   std::vector<TestType> const gold_vec2{5, 6, 7, 8, 9};

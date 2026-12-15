@@ -273,6 +273,8 @@ asgard::pde_scheme<P> make_bgk(pde_mode mode, asgard::prog_opts options) {
         pde += asgard::term_md{I, I, div_up, I, I, positive};
         pde += asgard::term_md{I, I, div_do, I, I, negative};
         break;
+      default:
+        break; // unreachable
     }
   }
 
