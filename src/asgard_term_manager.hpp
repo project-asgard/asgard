@@ -443,8 +443,8 @@ protected:
   void lump_sources();
   //! setup interpolation plans
   void set_interp_plans();
-  //! plan the distribution of the moments, still needs the refinement moments
-  void moment_plans(std::vector<moment_id> const &ref_moments);
+  //! plan the distribution of the moments, needs to know if the refinement requires Poisson
+  void moment_plans(bool has_ref_poisson);
 
 private:
   // workspace and workspace matrices

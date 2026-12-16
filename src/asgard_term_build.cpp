@@ -259,15 +259,19 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
     }
   }
 
-  std::vector<moment_id> ref_moments = std::move(pde.ref_moments_);
-  if (not pde.ref_hybrid_moms_.empty())
-    ref_moments.insert(ref_moments.end(), pde.ref_hybrid_moms_.begin(), pde.ref_hybrid_moms_.end());
-
   prapare_kron_workspace(); // setup kronmult workspace
 
   // reshuffle the terms and sources across MPI ranks and GPU devices
   has_terms_ = not terms.empty();
   assign_compute_resources();
+
+  bool has_ref_poisson = false; // check if the refinement requires Poisson moments
+  if (resources.is_leader()) {
+    for (moment_id const mid : pde.ref_moments_)
+      has_ref_poisson |= moms.get_by_id(mid).is_electric();
+    for (moment_id const mid : pde.ref_hybrid_moms_)
+      has_ref_poisson |= moms.get_by_id(mid).is_electric();
+  }
 
   // setup indexing for calling gemv() operations during source computing
   lump_sources();
@@ -276,7 +280,7 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
   set_interp_plans();
 
   // plan the moment logic, CPU vs. GPU, inteprolation vs. full-levels
-  moment_plans(ref_moments);
+  moment_plans(has_ref_poisson);
 }
 
 template<typename P>
@@ -412,7 +416,7 @@ void term_manager<P>::set_interp_plans()
 }
 
 template<typename P>
-void term_manager<P>::moment_plans(std::vector<moment_id> const &ref_moments)
+void term_manager<P>::moment_plans(bool has_ref_poisson)
 {
   int const num_dims = grid.num_dims();
 
@@ -436,7 +440,7 @@ void term_manager<P>::moment_plans(std::vector<moment_id> const &ref_moments)
       vec.erase(last, vec.end());
     };
 
-  bool has_poiss   = false; // are there any Poisson deps
+  bool has_poiss   = has_ref_poisson; // are there any Poisson deps
   bool has_sep_mom = false; // are there any separable moments deps
 
   // indexes for the term and source groups, if no groups then using only 1 index
@@ -534,8 +538,7 @@ void term_manager<P>::moment_plans(std::vector<moment_id> const &ref_moments)
 
       term_md<P> const &tmd = tentry.tmd;
       has_poiss |= tmd.is_electric(moms.moments());
-      for (moment_id const mid : ref_moments)
-        has_poiss |= (resources.is_leader() and moms.get_by_id(mid).is_electric());
+
       if (tentry.is_separable()) { // only separable terms can have 1D moment deps
         for (int d : iindexof(num_dims)) {
           if (tmd.dim(d).has_moment_ids()) {
