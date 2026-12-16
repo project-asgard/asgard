@@ -427,9 +427,7 @@ int gmres<P>::solve(
   int num_apply = 0;
 
   int outer_iterations = 0;
-  int krylov_size = 0;
 
-  P inner_res = 0.;
   P outer_res = tolerance_ + 1.0;
   while (outer_res > tolerance_ and outer_iterations < max_outer_)
   {
@@ -438,12 +436,12 @@ int gmres<P>::solve(
     apply_precon(gpu_basis.data());
     ++num_apply;
 
-    inner_res = compute->nrm2(n, gpu_basis.data());
+    P inner_res = compute->nrm2(n, gpu_basis.data());
 
     compute->scal(n, P{1} / inner_res, gpu_basis.data());
     krylov_sol[0] = inner_res;
 
-    krylov_size = 1;
+    int krylov_size = 1;
     while (inner_res > tolerance_ and krylov_size < max_inner_)
     {
       P *r = gpu_basis.data() + static_cast<int64_t>(n) * krylov_size;

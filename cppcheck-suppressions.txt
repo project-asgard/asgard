@@ -1,9 +1,7 @@
-invalidLifetime
-danglingLifetime
 passedByValue
+operatorEqVarError
 noExplicitConstructor
 uninitMemberVar
-variableScope
 unpreciseMathCall
 uselessCallsSubstr
 useStlAlgorithm

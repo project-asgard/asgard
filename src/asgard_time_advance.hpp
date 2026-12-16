@@ -269,7 +269,7 @@ struct crank_nicolson
 
   #ifdef ASGARD_USE_GPU
   //! computes the rhs of the implicit solver using single MPI operation
-  void set_rhs_gpu(discretization_manager<P> const &disc, P time, P substep, P dt,
+  void set_rhs_gpu(discretization_manager<P> const &disc, P substep, P time, P dt,
                    gpu::vector<P> const &current, gpu::vector<P> &next) const;
 
   //! Performs Crank-Nicolson step forward in time, uses the current and next step
