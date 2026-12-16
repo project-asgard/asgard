@@ -439,6 +439,12 @@ protected:
   void raw2cells(bool is_diag, int level, std::vector<P> &out);
   //! assign compute resources to the terms
   void assign_compute_resources();
+  //! lump sources together to use gemv operaitons, must be called after assign_compute_resources()
+  void lump_sources();
+  //! setup interpolation plans
+  void set_interp_plans();
+  //! plan the distribution of the moments, still needs the refinement moments
+  void moment_plans(std::vector<moment_id> const &ref_moments);
 
 private:
   // workspace and workspace matrices
