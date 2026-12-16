@@ -932,7 +932,7 @@ struct left_boundary_flux {
   explicit left_boundary_flux(md_func<P> f)
     : func(std::move(f))
   {
-    rassert(std::get<md_func<P>>(func), "invalid separable function for left boundary flux");
+    rassert(std::get<md_func<P>>(func), "invalid non-separable function for left boundary flux");
     chain_level.fill(-1);
   }
   //! the separable function
@@ -973,7 +973,7 @@ struct right_boundary_flux {
   explicit right_boundary_flux(md_func<P> f)
     : func(std::move(f))
   {
-    rassert(std::get<md_func<P>>(func), "invalid separable function for right boundary flux");
+    rassert(std::get<md_func<P>>(func), "invalid non-separable function for right boundary flux");
     chain_level.fill(-1);
   }
   //! the separable function
@@ -1019,7 +1019,7 @@ struct sym_boundary_flux {
   explicit sym_boundary_flux(md_func<P> f)
     : func(std::move(f))
   {
-    rassert(std::get<md_func<P>>(func), "invalid separable function for symmetric boundary flux");
+    rassert(std::get<md_func<P>>(func), "invalid non-separable function for symmetric boundary flux");
     chain_level.fill(-1);
   }
   //! the separable function
@@ -2050,6 +2050,21 @@ private:
       source_groups.emplace_back(source_groups.back().end(),
                                  static_cast<int>(sources_sep_.size()));
     }
+  }
+  //! returns the total number of terms, counting the terms in the chains
+  int count_all_terms() const {
+    int n = 0;
+    for (auto const &t : terms_)
+      n += (t.is_chain()) ? t.num_chain() : 1;
+    return n;
+  }
+  //! returns the maximum length of the chain
+  int max_term_chain() const {
+    int c = 1;
+    for (auto const &t : terms_)
+      if (t.is_chain())
+        c = std::max(c, t.num_chain());
+    return c;
   }
   //! updates the moment dependence based on the term just added
   void update_deps(term_md<P> &tmd);

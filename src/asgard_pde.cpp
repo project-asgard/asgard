@@ -857,9 +857,13 @@ void pde_scheme<P>:: update_deps(term_md<P> &tmd) {
         break;
       };
     }
-  } else if (tmd.is_interpolatory() and tmd.is_electric(mlist)) {
-    moment_id m0 = this->register_moment(moment::zero(domain_.num_vel()));
-    tmd.mids_.push_back(m0);
+  } else if (tmd.is_interpolatory()) {
+    has_interp_funcs = true;
+    if (tmd.is_electric(mlist)) {
+      // the electric field needs moment 0 (density)
+      moment_id m0 = this->register_moment(moment::zero(domain_.num_vel()));
+      tmd.mids_.push_back(m0);
+    }
   } else if (tmd.is_chain()) {
     // recursively process the chain
     for (int i = 0; i < tmd.num_chain(); i++)

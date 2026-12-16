@@ -462,8 +462,9 @@ void self_test() {
   // of the matrices grows very fast with the level
   // thus, the tests are primarily done in double-precision
 
-  constexpr bool chain_md = false; // opposite of chain 1D, the default for dotest
 #ifdef ASGARD_ENABLE_DOUBLE
+  constexpr bool chain_md = false; // opposite of chain 1D, the default for dotest
+
   // check convergence w.r.t. level
   dotest(1.E-3, 1, "-l 4 -n 20 -sv direct");
   dotest(1.E-4, 1, "-l 5 -n 20 -sv direct");

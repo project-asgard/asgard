@@ -7,9 +7,33 @@
 namespace asgard
 {
 
+// wav[d] will be the square-root of the product of xright[j] - xleft[j] for j \neq d
+// this goes up to maximum num_dims
+template<typename P>
+void compute_wav_weights(int num_dims, std::array<P, max_num_dimensions> const &xleft,
+                         std::array<P, max_num_dimensions> const &xright,
+                         std::array<P, max_num_dimensions> &wav)
+{
+  // this algorithm reduces the number of flops to O(n) and does not use division
+  P w = 1;
+  wav[0] = 1;
+  for (int d = 1; d < num_dims; d++) {
+    w *= xright[d - 1] - xleft[d - 1];
+    wav[d] = w;
+  }
+  w = 1;
+  for (int d = num_dims - 2; d >= 0; d--) {
+    w *= xright[d + 1] - xleft[d + 1];
+    wav[d] *= w;
+  }
+  ASGARD_OMP_SIMD
+  for (int d = 0; d < num_dims; d++)
+    wav[d] = std::sqrt(wav[d]);
+}
+
 template<typename P>
 term_entry<P>::term_entry(term_md<P> tin)
-  : tmd(std::move(tin))
+  : tmd(std::move(tin)), flux_dim(tmd.flux_dim())
 {
   assert(not tmd.is_chain());
   if (tmd.is_interpolatory()) {
@@ -56,21 +80,21 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
   grid.gpu_sync();
   #endif
 
-  pde.finalize_term_groups(); // if using groups, else this does nothing
+  // domain left/right bounds (needed for mass and wav-coefficients for interp-bc)
+  for (int d : iindexof(num_dims)) {
+    xleft[d]  = pde.domain().xleft(d);
+    xright[d] = pde.domain().xright(d);
+  }
 
   if (pde.mass() and not pde.mass().is_identity())
     mass_term = std::move(pde.mass_);
 
+  int const num_terms = pde.count_all_terms(); // counts also the terms inside chains
   std::vector<term_md<P>> &pde_terms = pde.terms_;
-  int num_terms = [&]() -> int {
-    // get the effective number of terms, chained or not
-    int n = 0;
-    for (auto const &t : pde_terms)
-      n += (t.is_chain()) ? t.num_chain() : 1;
-    return n;
-  }();
 
   { // copy over the group ids, keep flattened format
+    pde.finalize_term_groups(); // if using groups, otherwise this does nothing
+
     term_groups.reserve(pde.term_groups.size());
     int ibegin = 0;
     for (auto const &tg : pde.term_groups) {
@@ -89,8 +113,13 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
 
   { // copy the terms from the pde_scheme
     // label chain-links and mark if interp or extra workspace is needed
-    bool has_interp = pde.has_interp_funcs;
-    bool has_ibc    = pde.has_interp_bc;
+    // at the end of this process, the pde object has no more terms (moved out)
+
+    // workspaces are needed to process the chains, depends on the number of chains
+    // resizing to non-empty so the workspace resize method will keep them updated
+    int const max_num_chain = pde.max_term_chain();
+    if (max_num_chain >= 2) t1.resize(1);
+    if (max_num_chain >= 3) t2.resize(1);
 
     auto ir = terms.begin();
     for (int i : iindexof(pde_terms.size()))
@@ -98,95 +127,69 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
       if (pde_terms[i].is_chain()) {
         int const num_chain = pde_terms[i].num_chain();
 
-        // this indicates that t1 and/or t2 workspaces are needed
-        if (num_chain >= 2 and t1.empty())
-          t1.resize(1);
-        if (num_chain >= 3 and t2.empty())
-          t2.resize(1);
-
-        has_interp = has_interp or pde_terms[i].chain_[0].is_interpolatory();
-        has_ibc    = has_ibc or pde_terms[i].chain_[0].has_interp_bc();
-
         *ir = term_entry<P>(std::move(pde_terms[i].chain_[0]));
         ir++->num_chain = num_chain;
-        for (int c = 1; c < num_chain; c++) {
-          has_interp = has_interp or pde_terms[i].chain_[c].is_interpolatory();
-          has_ibc    = has_ibc or pde_terms[i].chain_[c].has_interp_bc();
-
+        for (int c = 1; c < num_chain; c++)
+        {
           *ir = term_entry<P>(std::move(pde_terms[i].chain_[c]));
           ir++->mark_as_chain_link();
         }
       } else {
-        has_interp = has_interp or pde_terms[i].is_interpolatory();
-        has_ibc    = has_ibc or pde_terms[i].has_interp_bc();
-
         *ir++ = term_entry<P>(std::move(pde_terms[i]));
       }
     }
-    if (has_interp)
+    if (pde.has_interp_funcs)
       interp = interpolation_manager<P>(options, domain, hier, conn);
 
-    if (has_ibc) {
+    if (pde.has_interp_bc) {
       // using a negative index will force re-init on first use
       ibc_grid.fill(sparse_grid(sparse_grid::generation_index{-1}));
       ibc_perm_up  = kronmult::permutes(num_dims - 1, conn_fill::upper);
       ibc_perm_low = kronmult::permutes(num_dims - 1, conn_fill::lower_udiag);
 
-      // ibc_iwavscale[d] must be the product of xright(i) - xleft(i) for all i except i == d
-      P w = 1;
-      ibc_iwavscale[0] = 1;
-      for (int d = 1; d < num_dims; d++) {
-        w *= domain.xright(d - 1) - domain.xleft(d - 1);
-        ibc_iwavscale[d] = w;
-      }
-      w = 1;
-      for (int d = num_dims - 2; d >= 0; d--) {
-        w *= domain.xright(d + 1) - domain.xleft(d + 1);
-        ibc_iwavscale[d] *= w;
-      }
-      ASGARD_OMP_SIMD
-      for (int d = 0; d < num_dims; d++)
-        ibc_iwavscale[d] = std::sqrt(ibc_iwavscale[d]);
+      compute_wav_weights(num_dims, xleft, xright, ibc_iwavscale);
     }
   }
 
-  int num_bc = 0;
-
-  // link terms to boundary-condition terms
-  for (auto &tt : terms) {
-    int const n = static_cast<int>(tt.tmd.bc_flux_.size());
-    tt.bc = indexrange(num_bc, num_bc + n);
-    num_bc += n;
+  { // link terms to boundary-condition terms
+    int num_bc = 0;
+    for (auto &tt : terms) {
+      int const n = static_cast<int>(tt.tmd.bc_flux_.size());
+      tt.bc = indexrange(num_bc, num_bc + n);
+      num_bc += n;
+    }
+    bcs.reserve(num_bc);
   }
 
-  // form groups for the sources
+  // index the groups for the sources
   if (not term_groups.empty()) {
-    int j = 0, bc_begin = 0, bc_end = 0; // index for the boundary conditions
+    int num_bc = 0; // index for the boundary conditions
     for (int groupid : iindexof(term_groups)) {
+      int n = 0; // count bc in this term group
       for (int it : indexrange(term_groups[groupid]))
-        bc_end += terms[it].bc.size();
-      source_groups[j++].bc_range = irange(bc_begin, bc_end);
-      bc_begin = bc_end;
+        n += terms[it].bc.size();
+      source_groups[groupid].bc_range = irange(num_bc, num_bc + n);
+      num_bc += n;
     }
   }
 
-  // copy the boundary fluxes, set the proper chain levels and mark as sep/const
-  bcs.reserve(num_bc);
-  for (int tid : iindexof(terms)) {
-    term_entry<P> &tt = terms[tid];
-    int const fdim = tt.tmd.flux_dim();
-    tt.flux_dim = fdim;
-    for (auto &b : tt.tmd.bc_flux_) {
-      bcs.emplace_back(std::move(b));
-      bcs.back().term_index = tid;
-      for (int d : iindexof(num_dims)) {
-        if (bcs.back().flux.chain_level(d) == -1) { // reset to the lowest level
-          bcs.back().flux.chain_level(d) = (tt.tmd.dim(d).is_chain())
-                                          ? (tt.tmd.dim(d).num_chain() - 1) : 0;
-        }
-      }
-      if (bcs.back().is_separable()) {
-        if (bcs.back().is_time_non_sep()) { // non-separable in time
+  { // copy the boundary fluxes, set the proper chain levels and mark as sep/const
+    std::array<int, max_num_dimensions> max_chain;
+    max_chain.fill(-1);
+
+    for (int tid : iindexof(terms)) {
+      term_entry<P> &tt = terms[tid];
+
+      // find the max-chain level for each dimension for this term
+      if (not tt.tmd.bc_flux_.empty())
+        for (int d : iindexof(num_dims))
+          max_chain[d] = (tt.tmd.dim(d).is_chain()) ? (tt.tmd.dim(d).num_chain() - 1) : 0;
+
+      for (auto &b : tt.tmd.bc_flux_)
+      {
+        bcs.emplace_back(std::move(b), tid, max_chain);
+
+        if (bcs.back().is_separable() and bcs.back().is_time_non_sep()) {
           bcs_have_time_dep = true;
           for (int d : iindexof(num_dims)) {
             rassert(not tt.tmd.dim(d).is_chain(),
@@ -197,12 +200,6 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
         }
       }
     }
-  }
-
-  // domain left/right bounds
-  for (int d : iindexof(num_dims)) {
-    xleft[d]  = pde.domain().xleft(d);
-    xright[d] = pde.domain().xright(d);
   }
 
   // set the mass, needed for the sources below
@@ -233,32 +230,30 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
 
       sources.emplace_back(std::move(s));
 
-      if (sources.back().is_time_non_sep())
+      auto &src = sources.back();
+
+      if (src.is_time_non_sep())
       {
         sources_have_time_dep = true;
       }
       else
       {
-        assert(sources.back().is_time_const() or sources.back().is_time_sep());
+        assert(src.is_time_const() or src.is_time_sep());
+
+        auto &func = src.func; // separable function shortcut
 
         for (int d : iindexof(num_dims)) {
-          if (sources.back().func.is_const(dimension_id{d})) {
-            sources.back().consts[d]
-                = hier.get_project1d_c(s.const_at(dimension_id{d}), mass[d], d, max_level);
+          if (func.is_const(dimension_id{d})) {
+            src.consts[d] = hier.get_project1d_c(func.const_at(dimension_id{d}), mass[d], d, max_level);
           } else {
-            assert(sources.back().func.is_fixed(dimension_id{d}));
-            sources.back().consts[d] = hier.get_project1d_f(
+            assert(func.is_fixed(dimension_id{d}));
+            src.consts[d] = hier.get_project1d_f(
                 [&](std::vector<P> const &x, std::vector<P> &y)->
                   void {
-                    sources.back().func.fixed_at(dimension_id{d})(x, y);
+                    func.fixed_at(dimension_id{d})(x, y);
                   },
                 mass[d], d, max_level);
           }
-          #ifdef ASGARD_USE_GPU
-          compute->set_device(gpu::device{sources.back().rec.device});
-          sources.back().gpu_consts[d] = sources.back().consts[d];
-          compute->set_device(gpu::device{0});
-          #endif
         }
       }
     }
@@ -270,39 +265,73 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
   has_terms_ = not terms.empty();
   assign_compute_resources();
 
+  bool has_ref_poisson = false; // check if the refinement requires Poisson moments
+  if (resources.is_leader()) {
+    for (moment_id const mid : pde.ref_moments_)
+      has_ref_poisson |= moms.get_by_id(mid).is_electric();
+    for (moment_id const mid : pde.ref_hybrid_moms_)
+      has_ref_poisson |= moms.get_by_id(mid).is_electric();
+  }
+
+  // setup indexing for calling gemv() operations during source computing
+  lump_sources();
+
+  // setup properties for the interpolation plans
+  set_interp_plans();
+
+  // plan the moment logic, CPU vs. GPU, inteprolation vs. full-levels
+  moment_plans(has_ref_poisson);
+}
+
+template<typename P>
+void term_manager<P>::lump_sources()
+{
   // prepare the workspaces for the sources
   // consider only sources that are associated with this MPI rank and not time-dependant
   // the time sources cannot use workspace to accelerate computations
-  auto is_active_src = [&, this](source_entry<P> const &src) -> bool
-    {
+  auto is_active = [&, this](auto const &src) -> bool
+  {
+    if constexpr (std::is_same_v<std::decay_t<decltype(src)>, source_entry<P>>) {
       if (not resources.owns(src.rec))
         return false;
       return (not src.is_time_non_sep());
-    };
-  auto is_active_bc = [&, this](boundary_entry<P> const &bc) -> bool
-    {
-      if (not resources.owns(terms[bc.term_index].rec))
+    } else if constexpr (std::is_same_v<std::decay_t<decltype(src)>, boundary_entry<P>>) {
+      if (not resources.owns(terms[src.term_index].rec))
         return false;
-      if (bc.is_separable())
-        return (not bc.is_time_non_sep());
+      if (src.is_separable())
+        return (not src.is_time_non_sep());
       else
         return false; // non-separable bc involve interpolation and are active
-    };
+    }
+  };
+
+  #ifdef ASGARD_USE_GPU
+  // load the source constants onto the GPU
+  for (auto &src : sources) {
+    if (is_active(src)) {
+      for (int d : iindexof(grid.num_dims())) {
+        compute->set_device(gpu::device{src.rec.device});
+        src.gpu_consts[d] = src.consts[d];
+        compute->set_device(gpu::device{0});
+      }
+    }
+  }
+  #endif
 
   for (auto const &src : sources)
-    if (is_active_src(src)) num_lumped++;
+    if (is_active(src)) num_lumped++;
 
   for (auto const &bc : bcs)
-    if (is_active_bc(bc)) num_lumped++;
+    if (is_active(bc)) num_lumped++;
 
   if (not source_groups.empty()) { // set sources group by group
     int ibegin = 0, iend = 0;
     for (size_t i = 0; i < source_groups.size(); i++) {
       for (int is : indexrange(source_groups[i].source_range))
-        if (is_active_src(sources[is]))
+        if (is_active(sources[is]))
           sources[is].ilump = iend++;
       for (int ib : indexrange(source_groups[i].bc_range))
-        if (is_active_bc(bcs[ib]))
+        if (is_active(bcs[ib]))
           bcs[ib].ilump = iend++;
       source_groups[i].lump_range = irange(ibegin, iend);
       ibegin = iend;
@@ -310,276 +339,281 @@ term_manager<P>::term_manager(prog_opts const &options, pde_domain<P> const &dom
   } else { // no groups, lump everything together
     int j = 0;
     for (auto &src : sources)
-      if (is_active_src(src)) src.ilump = j++;
+      if (is_active(src)) src.ilump = j++;
     for (auto &bc : bcs)
-      if (is_active_bc(bc)) bc.ilump = j++;
+      if (is_active(bc)) bc.ilump = j++;
   }
   sweights.reserve(num_lumped); // one weight per lumped source
-
-  // second pass on the problem of assigning workspaces and preparing objects
-  // e.g., the requirements change if this MPI rank has no terms
-  {
-    // set interpolatory properties
-    for (int i : indexof(terms)) {
-      auto &t = terms[i];
-      t.interplan.enable(t.tmd.is_interpolatory());
-      if (t.is_interpolatory()) {
-        if (t.num_chain == 1) { // single entry
-          t.interplan.use_field();
-        } else if (t.is_chain_link() and
-                   (i+1 == static_cast<int>(terms.size())
-                    or not terms[i+1].is_chain_link())) {
-          // if part of a chain and the next term is not from the current chain
-          // i.e., this is the first link in the chain
-          t.interplan.use_field();
-        }
-        if (not t.tmd.get_interp_moments().empty()) {
-          t.interplan.use_moments();
-        }
-        #ifdef ASGARD_USE_GPU
-        if (t.tmd.is_gpu_interpolatory()) {
-          t.interplan.use_gpu_func();
-          if (t.interplan.uses_field() and resources.owns(t.rec))
-            interp.gpu_ifield.resize(1);
-        }
-        #else
-        rassert(not t.tmd.is_gpu_interpolatory(), "cannot use GPU interpolation without CUDA or ROCM enabled");
-        #endif
-      }
-    }
-
-    bool has_field_interp = false; // interpolating from a field
-    // bool has_hybrid_field_interp = false; // position-only field interpolation
-    auto mark_field_interp = [&](term_entry<P> const &entry) {
-      if (entry.interplan.uses_field() and not entry.interplan.uses_gpu_func()) {
-        // if (entry.interplan.uses_hybrid())
-        //   has_hybrid_field_interp = true;
-        // else
-        has_field_interp = true;
-      }
-    };
-    auto it = terms.begin();
-    while (it < terms.end())
-    {
-      #ifdef ASGARD_USE_MPI
-      if (not resources.owns(it->rec)) {
-        it += it->num_chain;
-        continue;
-      }
-      #endif
-      if (it->is_chain_start()) {
-        auto const itn = it + (it->num_chain -1); // first link of the chain
-        mark_field_interp(*itn);
-      } else {
-        mark_field_interp(*it);
-      }
-
-      it += it->num_chain;
-    }
-
-    if (has_field_interp)
-      interp.ifield.resize(1);
-    // if (has_hybrid_field_interp)
-    //   interp.hybrid_ifield.resize(1);
-
-    // handle the moment dependencies, identify regular and interp moments for each group
-    // respect the MPI and GPU distributions
-    auto insert = [](std::vector<moment_id> const &s, std::vector<moment_id> &dest)
-      {
-        if (s.empty()) return;
-        dest.insert(dest.end(), s.begin(), s.end());
-      };
-
-    auto compar_id = [](moment_id id1, moment_id id2) -> bool { return (id1() < id2()); };
-
-    auto remove_repeated = [&](std::vector<moment_id> &vec)
-      {
-        if (vec.empty()) return;
-
-        std::sort(vec.begin(), vec.end(), compar_id);
-        // std::unique shuffles the vector, so the entries that need to removed appear after unique
-        auto last = std::unique(vec.begin(), vec.end());
-        vec.erase(last, vec.end());
-      };
-
-    bool has_poisson = false; // are there any Poisson deps
-    bool has_sep_mom = false; // are there any separable moments deps
-
-    // indexes for the term and source groups, if no groups then using only 1 index
-    auto igroups = (term_groups.empty()) ? indexrange(1) : indexrange(term_groups);
-    assert(term_groups.size() == source_groups.size());
-
-    #ifdef ASGARD_USE_GPU
-    // have to clean the logic of skip-interp
-    // gpu-moms should keep all moments, term1d moments -> cpu_raw
-    // cpu_interp -> when we have interp from the CPU
-    // all-interp -> CPU or GPU interp, if not there then it will be in skip-interp
-    std::array<std::vector<std::vector<moment_id>>, max_num_gpus> gpu_moms;
-    std::vector<std::vector<moment_id>> cpu_raw(std::max(term_groups.size(), size_t{1}));
-    std::vector<std::vector<moment_id>> cpu_interp(cpu_raw.size());
-    std::vector<std::vector<moment_id>> all_interp(cpu_raw.size());
-    std::vector<std::vector<moment_id>> skip_interp(cpu_raw.size());
-    for (auto &r : cpu_raw) r.reserve(250);
-    for (auto &r : cpu_interp) r.reserve(250);
-    for (auto &r : all_interp) r.reserve(250);
-    for (auto &r : skip_interp) r.reserve(250);
-
-    for (auto &gm : gpu_moms) {
-      gm.resize(std::max(term_groups.size(), size_t{1}));
-      for (auto &r : gm) r.reserve(250);
-    }
-
-    for (int gid : igroups) {
-      auto this_group = (term_groups.empty()) ? indexrange(terms) : indexrange(term_groups[gid]);
-      for (int tid : this_group) {
-        auto const &tentry = terms[tid];
-        if (not resources.owns(tentry.rec)) continue;
-
-        if (tentry.is_separable()) { // only separable terms can have 1D moment deps
-          for (int d : iindexof(num_dims)) {
-            if (tentry.tmd.dim(d).has_moment_ids()) {
-              auto const &mids = tentry.tmd.dim(d).moment_ids();
-              insert(mids, gpu_moms[tentry.rec.device][gid]);
-              insert(mids, cpu_raw[gid]);
-            }
-          }
-        } else if (tentry.interplan.uses_moments()) {
-          auto const &mids = tentry.tmd.mids_;
-          insert(mids, gpu_moms[tentry.rec.device][gid]);
-          insert(mids, all_interp[gid]);
-          if (not tentry.interplan.uses_gpu_func())
-            insert(mids, cpu_interp[gid]);
-        }
-      }
-    }
-    for (int gid : igroups) {
-      auto const &src = sources_md[gid];
-      if (not src.is_moment() or not resources.owns(src.rec)) continue;
-
-      auto const &mids = src.mids;
-      insert(mids, gpu_moms[src.rec.device][gid]);
-      insert(mids, all_interp[gid]);
-      if (not src.is_gpu())
-        insert(mids, cpu_interp[gid]);
-    }
-
-    for (auto &gm : gpu_moms) for (auto &vec : gm) remove_repeated(vec);
-    for (auto &vec : cpu_raw) remove_repeated(vec);
-    for (auto &vec : cpu_interp) remove_repeated(vec);
-    for (auto &vec : all_interp) remove_repeated(vec);
-
-    auto missing = [&](std::vector<moment_id> const &vec, moment_id mid)
-        -> bool {
-        return not std::binary_search(vec.begin(), vec.end(), mid, compar_id);
-      };
-
-    for (int gid : igroups) {
-      for (auto const &gm : gpu_moms) {
-        for (moment_id mid : gm[gid]) {
-          if (missing(all_interp[gid], mid)) // not being interpolated
-            skip_interp[gid].push_back(mid);
-        }
-      }
-      remove_repeated(skip_interp[gid]);
-    }
-
-    moms.set_moment_distribution(gpu_moms, cpu_raw, cpu_interp, skip_interp);
-    #endif
-
-    // CPU logic here, have only regular and interp moments per group
-    std::vector<std::vector<moment_id>> regular(std::max(term_groups.size(), size_t{1}));
-    std::vector<std::vector<moment_id>> intp(regular.size());
-    for (auto &r : regular) r.reserve(250);
-    for (auto &r : intp) r.reserve(250);
-
-    for (int gid : igroups) {
-      auto this_group = (term_groups.empty()) ? indexrange(terms) : indexrange(term_groups[gid]);
-      for (int tid : this_group) {
-        auto const &tentry = terms[tid];
-        if (not resources.owns(tentry.rec)) continue;
-
-        term_md<P> const &tmd = tentry.tmd;
-        has_poisson |= tmd.is_electric(moms.moments());
-        for (moment_id const mid : pde.ref_moments_)
-          has_poisson |= (resources.is_leader() and moms.get_by_id(mid).is_electric());
-        if (tentry.is_separable()) { // only separable terms can have 1D moment deps
-          for (int d : iindexof(num_dims)) {
-            if (tmd.dim(d).has_moment_ids()) {
-              auto const &mids = std::get<std::vector<moment_id>>(tmd.dim(d).extra_);
-              insert(mids, regular[gid]);
-              has_sep_mom = has_sep_mom or not mids.empty();
-            }
-          }
-        } else if (tentry.interplan.uses_moments()) {
-          auto const &mids = tmd.mids_;
-          insert(mids, regular[gid]);
-          insert(mids, intp[gid]);
-        }
-      }
-    }
-    for (int gid : igroups) {
-      auto const &src = sources_md[gid];
-      if (not src or not src.is_moment() or not resources.owns(src.rec)) continue;
-
-      auto const &mids = src.mids;
-      insert(mids, regular[gid]);
-      insert(mids, intp[gid]);
-    }
-    // remove redundant entries
-    for (auto &vec : regular) remove_repeated(vec);
-
-    for (auto &vec : intp) remove_repeated(vec);
-
-    moms.set_moment_types(regular, intp);
-
-    if (has_poisson) {
-      if (term_groups.empty())
-        has_poisson_.resize(1, true); // one group, has Poisson
-      else {
-        // multiple groups, not all groups would have Poisson dep
-        has_poisson_.resize(term_groups.size(), false);
-        for (int gid : iindexof(term_groups)) {
-          for (int tid : indexrange(term_groups[gid])) {
-            if (not resources.owns(terms[tid].rec)) continue;
-
-            if (terms[tid].tmd.is_electric(moms.moments())) {
-              has_poisson_[gid] = true;
-              break; // move to the next group
-            }
-          }
-        }
-      }
-    }
-    // There is a catch here. The has_poisson() logic is used to determine whether we need
-    // to have a local Poisson solve and whether to update any Poisson terms at all.
-    // The has_sep_moments() logic is used to determine when any of the terms change,
-    // which would require updating the preconditioner even if the sparse grid is unchanged.
-    // Thus, the Poisson logic considers separable and non-separable terms and excludes terms
-    // not associated with this MPI rank, while the sep-mom logic considers only separable terms
-    // but includes all MPI ranks, since building the preconditioner is a global MPI operation.
-    // (maybe this should be "change-with-time" logic)
-    if (has_sep_mom) {
-      if (term_groups.empty())
-        has_sep_moments_.resize(1, true);
-      else {
-        has_sep_moments_.resize(term_groups.size(), false); // will process groups below
-        for (int gid : iindexof(term_groups)) {
-          for (int tid : indexrange(term_groups[gid])) {
-            if (terms[tid].is_separable()) {
-              for (int d : iindexof(num_dims))
-                if (terms[tid].tmd.dim(d).depends() != term_dependence::none) {
-                  has_sep_moments_[gid] = true;
-                  break;
-                }
-            }
-          }
-        }
-      }
-    }
-
-  } // end of the moment dependencies logic
 }
 
+template<typename P>
+void term_manager<P>::set_interp_plans()
+{
+  for (int i : indexof(terms)) {
+    auto &t = terms[i];
+    // TODO: maybe also check if this MPI rank owns the term
+    if (not t.tmd.is_interpolatory())
+      continue;
+
+    t.interplan.enable(t.tmd.is_interpolatory());
+
+    if (t.num_chain == 1) { // single entry
+      t.interplan.use_field();
+    } else if (t.is_chain_link() and
+                (i+1 == static_cast<int>(terms.size())
+                or not terms[i+1].is_chain_link())) {
+      // if part of a chain and the next term is not from the current chain
+      // i.e., this is the first link in the chain
+      t.interplan.use_field();
+    }
+    if (not t.tmd.get_interp_moments().empty()) {
+      t.interplan.use_moments();
+    }
+    #ifdef ASGARD_USE_GPU
+    if (t.tmd.is_gpu_interpolatory()) {
+      t.interplan.use_gpu_func();
+      if (t.interplan.uses_field() and resources.owns(t.rec))
+        interp.gpu_ifield.resize(1);
+    }
+    #else
+    rassert(not t.tmd.is_gpu_interpolatory(), "cannot use GPU interpolation without CUDA or ROCM enabled");
+    #endif
+  }
+
+  bool has_field_interp = false; // interpolating from a field
+  // bool has_hybrid_field_interp = false; // position-only field interpolation
+  auto mark_field_interp = [&](term_entry<P> const &entry) {
+    if (entry.interplan.uses_field() and not entry.interplan.uses_gpu_func()) {
+      // if (entry.interplan.uses_hybrid())
+      //   has_hybrid_field_interp = true;
+      // else
+      has_field_interp = true;
+    }
+  };
+  auto it = terms.begin();
+  while (it < terms.end())
+  {
+    #ifdef ASGARD_USE_MPI
+    if (not resources.owns(it->rec)) {
+      it += it->num_chain;
+      continue;
+    }
+    #endif
+    if (it->is_chain_start()) {
+      auto const itn = it + (it->num_chain -1); // first link of the chain
+      mark_field_interp(*itn);
+    } else {
+      mark_field_interp(*it);
+    }
+
+    it += it->num_chain;
+  }
+
+  if (has_field_interp)
+    interp.ifield.resize(1);
+  // if (has_hybrid_field_interp)
+  //   interp.hybrid_ifield.resize(1);
+}
+
+template<typename P>
+void term_manager<P>::moment_plans(bool has_ref_poisson)
+{
+  int const num_dims = grid.num_dims();
+
+  // handle the moment dependencies, identify regular and interp moments for each group
+  // respect the MPI and GPU distributions
+  auto insert = [](std::vector<moment_id> const &s, std::vector<moment_id> &dest)
+    {
+      if (s.empty()) return;
+      dest.insert(dest.end(), s.begin(), s.end());
+    };
+
+  auto compar_id = [](moment_id id1, moment_id id2) -> bool { return (id1() < id2()); };
+
+  auto remove_repeated = [&](std::vector<moment_id> &vec)
+    {
+      if (vec.empty()) return;
+
+      std::sort(vec.begin(), vec.end(), compar_id);
+      // std::unique shuffles the vector, so the entries that need to removed appear after unique
+      auto last = std::unique(vec.begin(), vec.end());
+      vec.erase(last, vec.end());
+    };
+
+  bool has_poiss   = has_ref_poisson; // are there any Poisson deps
+  bool has_sep_mom = false; // are there any separable moments deps
+
+  // indexes for the term and source groups, if no groups then using only 1 index
+  auto igroups = (term_groups.empty()) ? indexrange(1) : indexrange(term_groups);
+  assert(term_groups.size() == source_groups.size());
+
+  #ifdef ASGARD_USE_GPU
+  // have to clean the logic of skip-interp
+  // gpu-moms should keep all moments, term1d moments -> cpu_raw
+  // cpu_interp -> when we have interp from the CPU
+  // all-interp -> CPU or GPU interp, if not there then it will be in skip-interp
+  std::array<std::vector<std::vector<moment_id>>, max_num_gpus> gpu_moms;
+  std::vector<std::vector<moment_id>> cpu_raw(std::max(term_groups.size(), size_t{1}));
+  std::vector<std::vector<moment_id>> cpu_interp(cpu_raw.size());
+  std::vector<std::vector<moment_id>> all_interp(cpu_raw.size());
+  std::vector<std::vector<moment_id>> skip_interp(cpu_raw.size());
+  for (auto &r : cpu_raw) r.reserve(250);
+  for (auto &r : cpu_interp) r.reserve(250);
+  for (auto &r : all_interp) r.reserve(250);
+  for (auto &r : skip_interp) r.reserve(250);
+
+  for (auto &gm : gpu_moms) {
+    gm.resize(std::max(term_groups.size(), size_t{1}));
+    for (auto &r : gm) r.reserve(250);
+  }
+
+  for (int gid : igroups) {
+    auto this_group = (term_groups.empty()) ? indexrange(terms) : indexrange(term_groups[gid]);
+    for (int tid : this_group) {
+      auto const &tentry = terms[tid];
+      if (not resources.owns(tentry.rec)) continue;
+
+      if (tentry.is_separable()) { // only separable terms can have 1D moment deps
+        for (int d : iindexof(num_dims)) {
+          if (tentry.tmd.dim(d).has_moment_ids()) {
+            auto const &mids = tentry.tmd.dim(d).moment_ids();
+            insert(mids, gpu_moms[tentry.rec.device][gid]);
+            insert(mids, cpu_raw[gid]);
+          }
+        }
+      } else if (tentry.interplan.uses_moments()) {
+        auto const &mids = tentry.tmd.mids_;
+        insert(mids, gpu_moms[tentry.rec.device][gid]);
+        insert(mids, all_interp[gid]);
+        if (not tentry.interplan.uses_gpu_func())
+          insert(mids, cpu_interp[gid]);
+      }
+    }
+  }
+  for (int gid : igroups) {
+    auto const &src = sources_md[gid];
+    if (not src.is_moment() or not resources.owns(src.rec)) continue;
+
+    auto const &mids = src.mids;
+    insert(mids, gpu_moms[src.rec.device][gid]);
+    insert(mids, all_interp[gid]);
+    if (not src.is_gpu())
+      insert(mids, cpu_interp[gid]);
+  }
+
+  for (auto &gm : gpu_moms) for (auto &vec : gm) remove_repeated(vec);
+  for (auto &vec : cpu_raw) remove_repeated(vec);
+  for (auto &vec : cpu_interp) remove_repeated(vec);
+  for (auto &vec : all_interp) remove_repeated(vec);
+
+  auto missing = [&](std::vector<moment_id> const &vec, moment_id mid)
+      -> bool {
+      return not std::binary_search(vec.begin(), vec.end(), mid, compar_id);
+    };
+
+  for (int gid : igroups) {
+    for (auto const &gm : gpu_moms) {
+      for (moment_id mid : gm[gid]) {
+        if (missing(all_interp[gid], mid)) // not being interpolated
+          skip_interp[gid].push_back(mid);
+      }
+    }
+    remove_repeated(skip_interp[gid]);
+  }
+
+  moms.set_moment_distribution(gpu_moms, cpu_raw, cpu_interp, skip_interp);
+  #endif
+
+  // CPU logic here, have only regular and interp moments per group
+  std::vector<std::vector<moment_id>> regular(std::max(term_groups.size(), size_t{1}));
+  std::vector<std::vector<moment_id>> intp(regular.size());
+  for (auto &r : regular) r.reserve(250);
+  for (auto &r : intp) r.reserve(250);
+
+  for (int gid : igroups) {
+    auto this_group = (term_groups.empty()) ? indexrange(terms) : indexrange(term_groups[gid]);
+    for (int tid : this_group) {
+      auto const &tentry = terms[tid];
+      if (not resources.owns(tentry.rec)) continue;
+
+      term_md<P> const &tmd = tentry.tmd;
+      has_poiss |= tmd.is_electric(moms.moments());
+
+      if (tentry.is_separable()) { // only separable terms can have 1D moment deps
+        for (int d : iindexof(num_dims)) {
+          if (tmd.dim(d).has_moment_ids()) {
+            auto const &mids = std::get<std::vector<moment_id>>(tmd.dim(d).extra_);
+            insert(mids, regular[gid]);
+            has_sep_mom = has_sep_mom or not mids.empty();
+          }
+        }
+      } else if (tentry.interplan.uses_moments()) {
+        auto const &mids = tmd.mids_;
+        insert(mids, regular[gid]);
+        insert(mids, intp[gid]);
+      }
+    }
+  }
+  for (int gid : igroups) {
+    auto const &src = sources_md[gid];
+    if (not src or not src.is_moment() or not resources.owns(src.rec)) continue;
+
+    auto const &mids = src.mids;
+    insert(mids, regular[gid]);
+    insert(mids, intp[gid]);
+  }
+  // remove redundant entries
+  for (auto &vec : regular) remove_repeated(vec);
+
+  for (auto &vec : intp) remove_repeated(vec);
+
+  moms.set_moment_types(regular, intp);
+
+  if (has_poiss) {
+    if (term_groups.empty())
+      has_poisson_.resize(1, true); // one group, has Poisson
+    else {
+      // multiple groups, not all groups would have Poisson dep
+      has_poisson_.resize(term_groups.size(), false);
+      for (int gid : iindexof(term_groups)) {
+        for (int tid : indexrange(term_groups[gid])) {
+          if (not resources.owns(terms[tid].rec)) continue;
+
+          if (terms[tid].tmd.is_electric(moms.moments())) {
+            has_poisson_[gid] = true;
+            break; // move to the next group
+          }
+        }
+      }
+    }
+  }
+  // There is a catch here. The has_poisson() logic is used to determine whether we need
+  // to have a local Poisson solve and whether to update any Poisson terms at all.
+  // The has_sep_moments() logic is used to determine when any of the terms change,
+  // which would require updating the preconditioner even if the sparse grid is unchanged.
+  // Thus, the Poisson logic considers separable and non-separable terms and excludes terms
+  // not associated with this MPI rank, while the sep-mom logic considers only separable terms
+  // but includes all MPI ranks, since building the preconditioner is a global MPI operation.
+  // (maybe this should be "change-with-time" logic)
+  if (has_sep_mom) {
+    if (term_groups.empty())
+      has_sep_moments_.resize(1, true);
+    else {
+      has_sep_moments_.resize(term_groups.size(), false); // will process groups below
+      for (int gid : iindexof(term_groups)) {
+        for (int tid : indexrange(term_groups[gid])) {
+          if (terms[tid].is_separable()) {
+            for (int d : iindexof(num_dims))
+              if (terms[tid].tmd.dim(d).depends() != term_dependence::none) {
+                has_sep_moments_[gid] = true;
+                break;
+              }
+          }
+        }
+      }
+    }
+  }
+}
 
 template<typename P>
 void term_manager<P>::build_const_terms(int const tid, precon_method precon, P alpha)

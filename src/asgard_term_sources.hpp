@@ -125,7 +125,14 @@ struct boundary_entry {
   //! default source entry, must be reinitialized before use
   boundary_entry() = default;
   //! create a new source entry
-  boundary_entry(boundary_flux<P> f) : flux(std::move(f)) {}
+  boundary_entry(boundary_flux<P> f, int id, std::array<int, max_num_dimensions> const &max_chain)
+    : flux(std::move(f)), term_index(id)
+  {
+    // if chains are set to max-level, find the actual max-level
+    for (int d : iindexof(max_num_dimensions))
+      if (flux.chain_level(d) == -1)
+        flux.chain_level(d) = max_chain[d];
+  }
   //! defines the flux, moved out of the term
   boundary_flux<P> flux;
 

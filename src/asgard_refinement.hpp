@@ -69,7 +69,7 @@ private:
   #ifdef ASGARD_USE_GPU
   //! (TODO: this should be another vector) hierarchical coefficients on the GPU
   mutable gpu::vector<P> ghier;
-  //! gpu reginement weights
+  //! gpu refinement weights
   mutable gpu::vector<P> gweight;
   //! gpu stats
   mutable gpu::vector<istatus> gstats;
