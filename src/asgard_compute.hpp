@@ -170,11 +170,6 @@ struct wrap_array<T, std::enable_if_t<std::is_const_v<T>>> {
   wrap_array(wrap_array const &) = default;
   //! copy assignment (aliases)
   wrap_array &operator =(wrap_array const &) = default;
-  //! copy assignment from const wrap-array (aliases)
-  wrap_array<T> &operator =(wrap_array<T> const &other) {
-    data = other.data;
-    return *this;
-  }
   //! copy assignment from non-const wrap-array (aliases)
   wrap_array &operator =(wrap_array<std::remove_const_t<T>> const &other) {
     data = other.data;
