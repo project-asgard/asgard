@@ -309,7 +309,7 @@ void term_manager<P>::lump_sources()
   // load the source constants onto the GPU
   for (auto &src : sources) {
     if (is_active(src)) {
-      for (int d : iindexof(num_dims)) {
+      for (int d : iindexof(grid.num_dims())) {
         compute->set_device(gpu::device{src.rec.device});
         src.gpu_consts[d] = src.consts[d];
         compute->set_device(gpu::device{0});
