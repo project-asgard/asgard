@@ -41,9 +41,9 @@ extern "C" {
   void drot_(const int *N, double *x, const int *incx, double *y, const int *incy, double *C, double *S);
 
   void stpsv_(const char *uplo, const char *transa, const char *diag, const int *N, const float *A,
-              const float *x, const int *incx);
+              float *x, const int *incx);
   void dtpsv_(const char *uplo, const char *transa, const char *diag, const int *N, const double *A,
-              const double *x, const int *incx);
+              double *x, const int *incx);
 }
 #endif
 

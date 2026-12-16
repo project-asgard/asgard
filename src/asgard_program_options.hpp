@@ -198,7 +198,7 @@ struct vecstrview
 struct split_views
 {
   //! the ownership of a set of vectors
-  split_views(std::vector<std::string> &&own)
+  explicit split_views(std::vector<std::string> &&own)
       : own_(std::move(own)), strview(views_)
   {
     views_.reserve(own_.size() + 1);

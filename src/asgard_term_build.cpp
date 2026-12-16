@@ -326,14 +326,14 @@ void term_manager<P>::lump_sources()
 
   if (not source_groups.empty()) { // set sources group by group
     int ibegin = 0, iend = 0;
-    for (size_t i = 0; i < source_groups.size(); i++) {
-      for (int is : indexrange(source_groups[i].source_range))
+    for (auto &src_group : source_groups) {
+      for (int is : indexrange(src_group.source_range))
         if (is_active(sources[is]))
           sources[is].ilump = iend++;
-      for (int ib : indexrange(source_groups[i].bc_range))
+      for (int ib : indexrange(src_group.bc_range))
         if (is_active(bcs[ib]))
           bcs[ib].ilump = iend++;
-      source_groups[i].lump_range = irange(ibegin, iend);
+      src_group.lump_range = irange(ibegin, iend);
       ibegin = iend;
     }
   } else { // no groups, lump everything together
@@ -630,7 +630,7 @@ void term_manager<P>::build_const_terms(int const tid, precon_method precon, P a
 
   bool merging_with_interp = false;
   if ((tmd.is_chain_start() or tmd.is_chain_link())
-       and (static_cast<size_t>(tid + 1) < terms.size())
+       and (static_cast<size_t>(tid) + 1 < terms.size())
         and terms[tid + 1].is_chain_link()
          and terms[tid + 1].is_interpolatory())
   {
@@ -685,8 +685,11 @@ void term_manager<P>::build_const_terms(int const tid, precon_method precon, P a
 
 template<typename P>
 void term_manager<P>::rebuild_term1d(
-    term_entry<P> &tentry, int const dim, int level, precon_method, P, bool merge_with_interp)
+    term_entry<P> &tentry, int const dim, int level, precon_method prec, P alpha, bool merge_with_interp)
 {
+  std::ignore = prec;
+  std::ignore = alpha;
+
   int const n = hier.degree() + 1;
   auto &t1d   = tentry.tmd.dim(dim);
 
@@ -1335,7 +1338,7 @@ void term_manager<P>::assign_compute_resources()
       }
 
       indexrange sgroup = (gid == -1) ? indexrange(sources)
-                                      : source_groups[gid].source_range;
+                                      : indexrange(source_groups[gid].source_range);
 
       for (auto is : sgroup) {
         auto const &src = sources[is];

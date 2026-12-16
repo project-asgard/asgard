@@ -7,7 +7,7 @@ std::array<std::vector<double>, 2>
 legendre_vals(std::vector<double> const &points, int const degree)
 {
   assert(degree >= 0);
-  assert(points.size() > 0);
+  assert(not points.empty());
 
   int const pdof = degree + 1;
   int const nump = static_cast<int>(points.size());

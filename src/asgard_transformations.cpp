@@ -41,25 +41,25 @@ legendre_basis<P>::legendre_basis(int degree) : pdof(degree + 1) {
   // the values of the legendre polynomials and derivatives at the quadrature points
   data_.resize(2 * num_quad + 4 * pdof * pdof + 3 * pdof * num_quad + 2 * pdof);
 
-  { // create a scope, so that d is not visible outside of this scope, it is a temp variable
-    P *d = data_.data();
-    qp = std::exchange(d, d + num_quad); // dedicate num_quad entries to qp
-    qw = std::exchange(d, d + num_quad);
+  // distribute the data_, using qp as temp variable, setting it in the end
+  qp = data_.data() + num_quad;
+  qw = std::exchange(qp, qp + num_quad);
 
-    to_left    = std::exchange(d, d + pdof * pdof);
-    from_left  = std::exchange(d, d + pdof * pdof);
-    from_right = std::exchange(d, d + pdof * pdof);
-    to_right   = std::exchange(d, d + pdof * pdof);
+  to_left    = std::exchange(qp, qp + pdof * pdof);
+  from_left  = std::exchange(qp, qp + pdof * pdof);
+  from_right = std::exchange(qp, qp + pdof * pdof);
+  to_right   = std::exchange(qp, qp + pdof * pdof);
 
-    leg  = std::exchange(d, d + pdof * num_quad);
-    legw = std::exchange(d, d + pdof * num_quad);
-    der  = std::exchange(d, d + pdof * num_quad);
+  leg  = std::exchange(qp, qp + pdof * num_quad);
+  legw = std::exchange(qp, qp + pdof * num_quad);
+  der  = std::exchange(qp, qp + pdof * num_quad);
 
-    leg_left  = std::exchange(d, d + pdof);
-    leg_right = std::exchange(d, d + pdof);
+  leg_left  = std::exchange(qp, qp + pdof);
+  leg_right = std::exchange(qp, qp + pdof);
 
-    assert(static_cast<size_t>(std::distance(data_.data(), d)) == data_.size());
-  }
+  assert(static_cast<size_t>(std::distance(data_.data(), qp)) == data_.size());
+
+  qp = data_.data();
 
   // copy the values returned by legendre into the locals
   std::copy_n(quad_vals[0].data(), num_quad, qp);
@@ -810,12 +810,13 @@ void hierarchy_manipulator<P>::col_project_full(P const *trans,
   // the column patters is actually denser ... need to pad
   // or use a completely different algorithm ....
 
-  int threadid = 0;
 #pragma omp parallel
   {
-    int tid;
-#pragma omp critical
-    tid = threadid++;
+    #ifdef _OPENMP
+    int tid = omp_get_thread_num();
+    #else
+    int tid = 0;
+    #endif
 
     // scratch space per thread-id
     colblocks[tid].resize(5 * pdof * pdof);
@@ -1077,12 +1078,13 @@ void hierarchy_manipulator<P>::col_project_vol(
   // number of rows in the extended pattern used for scratch space
   int const lrows = fm::ipow2(level + 1) - 2; // using power series law
 
-  int threadid = 0;
 #pragma omp parallel
   {
-    int tid;
-#pragma omp critical
-    tid = threadid++;
+    #ifdef _OPENMP
+    int tid = omp_get_thread_num();
+    #else
+    int tid = 0;
+    #endif
 
     // setup scratch space, 5 matrices are needed for tri-diagonal alg.
     // the diag algorithm uses fewer entries, but we resize to the large one
@@ -1300,7 +1302,7 @@ void hierarchy_manipulator<P>::prepare_quadrature(int d, int num_cells) const
 
   // if quadrature is already set for the correct level, no need to do anything
   // this assumes that the min/max of the domain does not change
-  if (quad_points[d].size() == static_cast<size_t>(num_quad * num_cells))
+  if (quad_points[d].size() == static_cast<size_t>(num_quad) * static_cast<size_t>(num_cells))
     return;
 
   quad_points[d].resize(num_quad * num_cells);

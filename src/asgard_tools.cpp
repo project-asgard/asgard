@@ -30,7 +30,7 @@ std::string pad_string(double x)
 
   std::string res = os.str();
 
-  std::string::size_type dot = res.find(".");
+  std::string::size_type dot = res.find('.');
   if (dot < res.size()) {
     if (res.size() - dot < 4) {
       std::string::size_type rem = 3 + dot - res.size();
@@ -70,9 +70,11 @@ std::string simple_timer::report()
 
   report << "\nperformance report, total time: ";
   if (total_time > 1000)
-    report << pad_left<double_block>(split_style(static_cast<int64_t>(total_time + 0.5))) << "ms";
+    report << pad_left<double_block>(split_style(std::lround(total_time))) << "ms";
   else
     report << pad_string(total_time) << "ms";
+
+  auto round_down = [](double x) -> int64_t { return std::lround(std::floor(x)); };
 
   // 1 sec 1000ms, 1 min = 60 sec, 1 hour = 60 min, 1 day = 24 hours
   int64_t constexpr one_day    = 1000 * 60 * 60 * 24;
@@ -80,15 +82,15 @@ std::string simple_timer::report()
   int64_t constexpr one_minute = 1000 * 60;
 
   if (total_time >= 2 * one_day) { // if over 2 days
-    int64_t const days    = static_cast<int64_t>(total_time / one_day);
-    int64_t const hours   = static_cast<int64_t>((total_time - days * one_day) / one_hour);
-    int64_t const minutes = static_cast<int64_t>(total_time / one_minute) % 60;
+    int64_t const days    = round_down(total_time / one_day);
+    int64_t const hours   = round_down((total_time - static_cast<double>(days * one_day)) / one_hour);
+    int64_t const minutes = round_down(total_time / one_minute) % 60;
     report << "  ~ " << days << "d " << hours << "h " << minutes << "m";
   } else if (total_time >= 2 * one_hour) { // if over 2 hours
-    int64_t const minutes = static_cast<int64_t>(total_time / one_minute);
+    int64_t const minutes = round_down(total_time / one_minute);
     report << "  ~ " << minutes / 60 << "h " << minutes % 60 << "m";
   } else if (total_time >= 2 * one_minute) { // if over 2 minutes
-    int64_t const seconds = static_cast<int64_t>(total_time / 1000);
+    int64_t const seconds = round_down(total_time / 1000);
     report << "  ~ " << seconds / 60 << "m " << seconds % 60 << "s";
   }
 
@@ -139,7 +141,7 @@ std::string simple_timer::report()
     report << pad_left(max_key, id);
 
     if (max_event > 1000)
-      report << pad_left<double_block>(split_style(static_cast<int64_t>(esum + 0.5)));
+      report << pad_left<double_block>(split_style(std::lround(esum)));
     else
       report << pad_string(esum);
     report << pad_string_percent(esum, total_time);

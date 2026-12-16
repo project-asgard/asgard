@@ -46,7 +46,7 @@ struct legendre_basis {
   //! create empty basis, nothing is initialized and this will have to be reinitialized
   legendre_basis() = default;
   //! construct a basis for this degree
-  legendre_basis(int degree);
+  explicit legendre_basis(int degree);
   //! polynomial degree of freedom, i.e., degree + 1
   int pdof = 0;
   //! number of quadrature points
@@ -88,7 +88,7 @@ struct legendre_basis {
                          std::vector<P> const &raw) const;
   //! raw2 is multiplied by raw1 and then those are projected as above
   std::vector<P> project(bool is_interior, int level, P dsqrt,
-                         std::vector<P> const &raw1, std::vector<P> &raw2) const;
+                         std::vector<P> const &raw_data1, std::vector<P> &raw_data2) const;
   //! project the constant onto the legendre basis
   std::vector<P> project(int level, P dsqrt, P alpha) const;
 };
@@ -141,7 +141,7 @@ public:
     dmax.fill(0);
   }
   //! set the degree and number of dimensions
-  hierarchy_manipulator(int degree)
+  explicit hierarchy_manipulator(int degree)
       : degree_(degree), quad(make_quadrature<P>(2 * degree_ + 1, -1, 1))
   {
     dmin.fill(0);

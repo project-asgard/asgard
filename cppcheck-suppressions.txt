@@ -1,0 +1,15 @@
+passedByValue
+operatorEqVarError
+noExplicitConstructor
+uninitMemberVar
+unpreciseMathCall
+uselessCallsSubstr
+useStlAlgorithm
+unreadVariable
+internalAstError
+iterators3
+truncLongCastAssignment
+constParameterReference
+knownConditionTrueFalse
+cstyleCast
+shiftTooManyBits

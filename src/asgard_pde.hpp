@@ -158,9 +158,9 @@ struct term_identity {};
 template<typename P = default_precision>
 struct term_volume {
   //! make a volume term with constant coefficient
-  term_volume(no_deduce<P> cc) : coeff_(cc) {}
+  explicit term_volume(no_deduce<P> cc) : coeff_(cc) {}
   //! make a volume term with given right hand side coefficient
-  term_volume(sfixed_func1d<P> rhs) : coeff_(std::move(rhs)) {}
+  explicit term_volume(sfixed_func1d<P> rhs) : coeff_(std::move(rhs)) {}
 
   //! coefficient, constant or variable
   std::variant<P, sfixed_func1d<P>> coeff_;
@@ -173,7 +173,7 @@ struct term_volume {
 template<typename P = default_precision>
 struct term_grad {
   //! make a grad term with given constant coefficient, upwind flux, and given boundary_type
-  term_grad(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
+  explicit term_grad(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
     : coeff_(cc), boundary(bnd)
   {}
   //! make a grad term with given constant coefficient, flux_type and boundary_type
@@ -185,7 +185,7 @@ struct term_grad {
     : coeff_(cc), flux(flx), boundary(bnd)
   {}
   //! make a grad term with given coefficient, upwind flux, and given boundary_type
-  term_grad(sfixed_func1d<P> cc, boundary_type bnd = boundary_type::none)
+  explicit term_grad(sfixed_func1d<P> cc, boundary_type bnd = boundary_type::none)
     : coeff_(std::move(cc)), boundary(bnd)
   {}
   //! make a grad term with given coefficient, flux_type and boundary_type
@@ -213,7 +213,7 @@ struct term_grad {
 template<typename P = default_precision>
 struct term_div {
   //! make a div term with given constant coefficient, upwind flux, and given boundary_type
-  term_div(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
+  explicit term_div(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
     : coeff_(cc), boundary(bnd)
   {}
   //! make a div term with given constant coefficient, flux_type and boundary_type
@@ -225,7 +225,7 @@ struct term_div {
     : coeff_(cc), flux(flx), boundary(bnd)
   {}
   //! make a div term with given coefficient, upwind flux, and given boundary_type
-  term_div(sfixed_func1d<P> cc, boundary_type bnd = boundary_type::none)
+  explicit term_div(sfixed_func1d<P> cc, boundary_type bnd = boundary_type::none)
     : coeff_(std::move(cc)), boundary(bnd)
   {}
   //! make a div term with given coefficient, flux_type and boundary_type
@@ -253,7 +253,7 @@ struct term_div {
 template<typename P = default_precision>
 struct term_penalty {
   //! make a penalty term with upwind flux and given boundary type
-  term_penalty(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
+  explicit term_penalty(no_deduce<P> cc, boundary_type bnd = boundary_type::none)
     : const_coeff(cc), boundary(bnd)
   {}
   //! make a penalty term with given flux_type and boundary_type
@@ -323,9 +323,9 @@ struct volume_electric {
   //! mass based only on the electric field, same as rhs being the identity function y = x
   volume_electric() {}
   //! right side depends only on the field
-  volume_electric(sfixed_func1d<P> rhs) : right(std::move(rhs)) {}
+  explicit volume_electric(sfixed_func1d<P> rhs) : right(std::move(rhs)) {}
   //! right side depends on the field and position
-  volume_electric(sfixed_func1d_f<P> rhs_f) : right(std::move(rhs_f)) {}
+  explicit volume_electric(sfixed_func1d_f<P> rhs_f) : right(std::move(rhs_f)) {}
 
   //! right-hand-side function, field only no spatial dependence
   std::variant<std::monostate, sfixed_func1d<P>, sfixed_func1d_f<P>> right;
@@ -516,12 +516,12 @@ public:
         throw std::runtime_error("cannot create a chain-of-chains of term1d");
     }
 
-    int const num_chain = this->num_chain();
-    if (num_chain == numid) {
+    int const numch = this->num_chain();
+    if (numch == numid) {
       // all identities, nothing to chain
       optype_ = operation_type::identity;
       extra_ = std::monostate{};
-    } else if (num_chain - numid == 1) {
+    } else if (numch - numid == 1) {
       // chain has only one non-identity term
       term_1d<P> temp = [&]() -> auto {
         for (auto &c : chain_) {
@@ -573,6 +573,20 @@ public:
       depends_(term_dependence::lenard_bernstein_coll_theta),
       change_(changes_with::time), rhs_(static_cast<P>(lbt.coeff))
   {}
+
+  //! reset the term back to identity
+  term_1d &operator = (term_identity) {
+    // without this, gcc gives strange warning about uninitialized std::function inside std::variant
+    optype_   = operation_type::identity;
+    depends_  = term_dependence::none;
+    flux_     = flux_type::central;
+    boundary_ = boundary_type::none;
+    change_   = changes_with::none;
+    rhs_      = P{1};
+    penalty_  = 0;
+    extra_ = std::monostate{};
+    return *this;
+  }
 
   //! indicates whether this is an identity term
   bool is_identity() const { return (optype_ == operation_type::identity); }
@@ -807,7 +821,8 @@ private:
 
   // extra meta-data for the term1d, could use a moment for moment over density
   // could use a list of moments for LB or list of term_1d for a chain
-  std::variant<std::monostate, moment, std::vector<moment_id>, std::vector<term_1d<P>>> extra_;
+  std::variant<std::monostate, moment,
+               std::vector<moment_id>, std::vector<term_1d<P>>> extra_ = std::monostate{};
 };
 
 /*!
@@ -825,7 +840,7 @@ public:
   //! constructs an empty term, nothing selected
   mass_md() = default;
   //! constructs an identity term
-  mass_md(int dims) : num_dims_(dims) {}
+  explicit mass_md(int dims) : num_dims_(dims) {}
   //! construct a term from the given list
   mass_md(std::initializer_list<term_1d<P>> list)
       : num_dims_(static_cast<int>(list.size()))
@@ -954,7 +969,7 @@ struct right_boundary_flux {
   explicit right_boundary_flux(separable_func<P> f)
     : func(std::move(f))
   {
-    rassert(f.is_valid(), "invalid separable function for right boundary flux");
+    rassert(std::get<separable_func<P>>(func).is_valid(), "invalid separable function for right boundary flux");
     chain_level.fill(-1);
   }
   //! create a new term and set the chain levels
@@ -1493,7 +1508,7 @@ namespace operators {
  */
 struct lenard_bernstein_collisions {
   //! sets the Lenard-Bernstein collision operator with the given collision frequency
-  lenard_bernstein_collisions(double coll_frequency) : nu(coll_frequency) {}
+  explicit lenard_bernstein_collisions(double coll_frequency) : nu(coll_frequency) {}
   //! collision frequency
   double nu = 0;
 };
@@ -1506,7 +1521,7 @@ struct lenard_bernstein_collisions {
  */
 struct simple_bgk_collisions {
   //! sets the simple Bhatnagar-Gross-Krook collision operator with the given collision frequency
-  simple_bgk_collisions(double coll_frequency) : nu(coll_frequency) {}
+  explicit simple_bgk_collisions(double coll_frequency) : nu(coll_frequency) {}
   //! collision frequency
   double nu = 0;
 };
@@ -2071,9 +2086,9 @@ private:
 
   void add_density_moment_if_electric(std::vector<moment_id> &moments)
   {
-    auto is_electric = [&](moment_id mid) -> bool { return (mlist[mid].is_electric()); };
+    auto is_el = [&](moment_id mid) -> bool { return (mlist[mid].is_electric()); };
 
-    if (std::any_of(moments.begin(), moments.end(), is_electric))
+    if (std::any_of(moments.begin(), moments.end(), is_el))
       moments.push_back(mlist.get_id(moment::zero(domain_.num_vel())));
   }
 

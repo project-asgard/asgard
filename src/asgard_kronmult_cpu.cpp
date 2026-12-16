@@ -7,21 +7,21 @@
 
 namespace asgard::kronmult
 {
-permutes::permutes(int num_dimensions)
+permutes::permutes(int num_dims)
 {
-  assert(num_dimensions > 0);
+  assert(num_dims > 0);
 
-  int const num_permute = (num_dimensions == 1) ? 1 : fm::ipow2(num_dimensions - 1);
+  int const num_permute = (num_dims == 1) ? 1 : fm::ipow2(num_dims - 1);
 
-  ops = vector2d<step>(num_dimensions, num_permute);
+  ops = vector2d<step>(num_dims, num_permute);
 
-  std::vector<int> dims(num_dimensions);
+  std::vector<int> dims(num_dims);
 
   for (int perm = 0; perm < num_permute; perm++)
   {
     dims[0] = 0;
     int t = perm;
-    for (int d = 1; d < num_dimensions; d++)
+    for (int d = 1; d < num_dims; d++)
     {
       // negative dimension means upper fill, positive for lower fill
       dims[d] = (t % 2 == 0) ? d : -d;
@@ -29,7 +29,7 @@ permutes::permutes(int num_dimensions)
     }
     // sort puts the upper matrices first
     std::sort(dims.begin(), dims.end());
-    for (int d = 0; d < num_dimensions; d++)
+    for (int d = 0; d < num_dims; d++)
     {
       int const dir = dims[d];
       ops[perm][d].fill = (dir < 0) ? conn_fill::upper : ((dir > 0) ? conn_fill::lower : conn_fill::both);
@@ -38,14 +38,14 @@ permutes::permutes(int num_dimensions)
   }
 }
 
-permutes::permutes(int num_dimensions, conn_fill same_fill)
+permutes::permutes(int num_dims, conn_fill same_fill)
 {
-  if (num_dimensions < 1)
+  if (num_dims < 1)
     return;
   assert(same_fill != conn_fill::both);
 
-  ops = vector2d<step>(num_dimensions, 1);
-  for (int d = 0; d < num_dimensions; d++) {
+  ops = vector2d<step>(num_dims, 1);
+  for (int d = 0; d < num_dims; d++) {
     ops[0][d].fill = same_fill;
     ops[0][d].direction = d;
   }

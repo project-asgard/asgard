@@ -20,10 +20,10 @@ void test_data2d()
 {
   current_test name_("data manipulation in 2d");
   // some assertions to make sure I didn't mess things up
-  static_assert(std::is_move_constructible<vector2d<int>>::value);
-  static_assert(std::is_move_constructible<span2d<int>>::value);
-  static_assert(std::is_copy_constructible<vector2d<int>>::value);
-  static_assert(std::is_copy_constructible<span2d<int>>::value);
+  static_assert(std::is_move_constructible_v<vector2d<int>>);
+  static_assert(std::is_move_constructible_v<span2d<int>>);
+  static_assert(std::is_copy_constructible_v<vector2d<int>>);
+  static_assert(std::is_copy_constructible_v<span2d<int>>);
 
   vector2d<int> data(2, 3);
   tassert(data.stride() == 2);

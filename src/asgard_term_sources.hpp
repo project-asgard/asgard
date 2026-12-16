@@ -12,7 +12,7 @@ struct source_entry
   //! default source entry, must be reinitialized before use
   source_entry() = default;
   //! new source entry
-  source_entry(separable_func<P> f) : func(std::move(f)) {}
+  explicit source_entry(separable_func<P> f) : func(std::move(f)) {}
 
   //! resource (GPU/MPI-rank) assigned to this source
   resource rec;

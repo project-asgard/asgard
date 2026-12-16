@@ -62,9 +62,10 @@ struct poisson_errors
 // solves u_xx = rhs over (xleft, xright), if bc is Dirichlet, dleft/dright are the boundary cond
 // returns the result from comparison against the du_ref, which should be u_x
 template<typename P>
-poisson_errors<P> test_poisson_md(separable_func<P> rhs, std::array<P, 2> xleft, std::array<P, 2> xright,
-                                  separable_func<P> phi, separable_func<P> ex, separable_func<P> ey,
-                                  int degree, int level, int max_iter, precon_method precon)
+poisson_errors<P> test_poisson_md(
+    separable_func<P> const &rhs, std::array<P, 2> const &xleft, std::array<P, 2> const &xright,
+    separable_func<P> const &phi, separable_func<P> const &ex, separable_func<P> const &ey,
+    int degree, int level, int max_iter, precon_method precon)
 {
   prog_opts options;
   options.degree = degree;

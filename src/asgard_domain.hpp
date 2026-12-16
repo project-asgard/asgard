@@ -79,7 +79,7 @@ public:
     length_.fill(0);
   }
   //! create a canonical domain for the given number of dimensions
-  pde_domain(int num_dimensions)
+  explicit pde_domain(int num_dimensions)
     : num_dims_(num_dimensions)
   {
     xleft_.fill(0);
@@ -88,7 +88,7 @@ public:
     check_init();
   }
   //! create a domain with given range in each dimension
-  pde_domain(std::vector<domain_range> list)
+  pde_domain(std::vector<domain_range> const &list)
     : num_dims_(static_cast<int>(list.size()))
   {
     check_init();
@@ -106,11 +106,11 @@ public:
     length_.fill(1);
 
     if (list.size() > 0)
-      this->set(list);
+      this->set(std::move(list));
   }
 
   //! overwrites the dimension lengths, defaults is (0, 1) in each direction
-  void set(std::vector<domain_range> list)
+  void set(std::vector<domain_range> const &list)
   {
     rassert(list.size() == static_cast<size_t>(num_dims_),
             "provided number of domain_range entries does not match the number of dimensions");

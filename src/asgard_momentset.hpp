@@ -85,7 +85,7 @@ struct moment
     for (int const i : iindexof(pows))
       if (pows[i] == electric_flag) return i;
     throw std::runtime_error("The moment must be an electric field moment to get its direction");
-    return -1; // unreachable due to rassert
+    // return -1; // unreachable due to rassert
   }
   //! convert the moment to a string containing the powers (consistent with python)
   std::string to_string() const {
@@ -240,7 +240,7 @@ public:
   //! create an empty moment list
   momentset() = default;
   //! create the new set with the given number of moments
-  momentset(int num_moments) : moms_(num_moments) {}
+  explicit momentset(int num_moments) : moms_(num_moments) {}
 
   //! returns the number of stored moments
   size_t size() const { return moms_.size(); }
@@ -281,7 +281,7 @@ public:
   //! create an empty moment list
   momentset_gpu() = default;
   //! create the new set with the given number of moments
-  momentset_gpu(int num_moments) : moms_(num_moments) {}
+  explicit momentset_gpu(int num_moments) : moms_(num_moments) {}
 
   //! returns the number of stored moments
   size_t size() const { return moms_.size(); }

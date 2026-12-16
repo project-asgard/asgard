@@ -273,7 +273,7 @@ protected:
    */
   void make_nodal(moment_id id, interpolation_manager<P> const &interp,
                   hierarchy_manipulator<P> const &hier,
-                  kronmult::workspace<P> &work, std::vector<P> &workspace) const;
+                  kronmult::workspace<P> &kwork, std::vector<P> &nodal) const;
 
   #ifdef ASGARD_USE_GPU
   //! prepare the position grid and optionally set the interpolation dsort

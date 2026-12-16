@@ -43,10 +43,8 @@ initialize_output_file(std::vector<P> const &vec,
 }
 
 template<typename P>
-void update_output_file(HighFive::DataSet &dataset, std::vector<P> const &vec,
-                        std::string const output_dataset_name = "asgard")
+void update_output_file(HighFive::DataSet &dataset, std::vector<P> const &vec)
 {
-  std::string const output_file_name = output_dataset_name + ".h5";
   unsigned int vec_size              = (unsigned int)vec.size();
 
   // Get the size of the existing dataset
@@ -60,9 +58,6 @@ void update_output_file(HighFive::DataSet &dataset, std::vector<P> const &vec,
 template<typename TestType>
 void check_api_hdf5() {
   current_test<TestType> name_("HighFive <-> HDF5");
-
-  // check if the API writes the correct file
-  std::string const output_dataset_name("_asgard_test");
 
   // the golden values
   std::vector<TestType> const gold_vec1{1, 2, 3, 4, 5};

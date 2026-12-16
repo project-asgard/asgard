@@ -213,7 +213,7 @@ public:
   indexset(int num_dimensions, std::vector<int> &&indexes)
       : num_dimensions_(num_dimensions), indexes_(std::move(indexes))
   {
-    assert(indexes.size() % num_dimensions_ == 0);
+    assert(indexes_.size() % num_dimensions_ == 0);
     num_indexes_ = static_cast<int64_t>(indexes_.size() / num_dimensions_);
   }
 
@@ -425,7 +425,7 @@ struct dimension_sort
   //! \brief Empty sort, used for an empty matrix.
   dimension_sort() {}
   //! \brief Sort the indexes dimension by dimension.
-  dimension_sort(indexset const &iset);
+  explicit dimension_sort(indexset const &iset);
 
   //! \brief Number of 1d vectors in dimensions dim
   int num_vecs(int dimension) const { return static_cast<int>(pntr_[dimension].size() - 1); }
@@ -529,7 +529,7 @@ class sparse_grid
 {
 public:
   //! marks the status of a sparse grid multi-index (cell)
-  enum class istatus : int {
+  enum class istatus : int8_t {
     //! keep this index
     keep,
     //! refine this index, i.e., include the hierarchical descendants
@@ -552,12 +552,12 @@ public:
   //! makes and empty grid, reinit before use
   sparse_grid() = default;
   //! make an empty sparse grid with negative (invalid) generation index, will force reinit of the grid
-  sparse_grid(generation_index gen_id) : sparse_grid() {
+  explicit sparse_grid(generation_index gen_id) : sparse_grid() {
     assert(static_cast<int>(gen_id) < 0);
     generation_ = static_cast<int>(gen_id);
   }
   //! number of dimensions and levels
-  sparse_grid(prog_opts const &options);
+  explicit sparse_grid(prog_opts const &options);
 
   //! Returns the number of dimensions for the multi-index set
   int num_dims() const { return iset_.num_dimensions(); }
@@ -601,7 +601,7 @@ public:
    * and clear. If using strategy::coarsen, then no refinement will be performed,
    * and indexes marked as clear may be kept to preserve completeness.
    */
-  void refine(connect_1d const &hierarchy, strategy mode, std::vector<istatus> &marked);
+  void refine(connect_1d const &hierarchy, strategy mode, std::vector<istatus> const &marked);
 
   /*!
    * \brief Extracts a sub-grid by removing the indicated dimension

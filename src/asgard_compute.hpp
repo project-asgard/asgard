@@ -141,7 +141,10 @@ struct wrap_array {
     this->copy_from_host(static_cast<int64_t>(x.size()), x);
   }
   //! copy the entire vector from the cpu, no array bounds checked here
-  wrap_array &operator = (std::vector<T> const &x) { this->copy_from_host(x); }
+  wrap_array &operator = (std::vector<T> const &x) {
+    this->copy_from_host(x);
+    return *this;
+  }
   //! copy device-to-device, making a fake template lowers the precedence and avoids a conflict
   template<typename = void>
   void copy_from_device(int64_t num, wrap_array<T> const other) {
@@ -169,14 +172,14 @@ struct wrap_array<T, std::enable_if_t<std::is_const_v<T>>> {
   wrap_array &operator =(wrap_array const &) = default;
   //! copy assignment from non-const wrap-array (aliases)
   wrap_array &operator =(wrap_array<std::remove_const_t<T>> const &other) {
-    data = other();
+    data = other.data;
     return *this;
-  };
+  }
   //! copy assignment from gpu::vector
   wrap_array &operator =(vector<std::remove_const_t<T>> const &other) {
     data = other.data();
     return *this;
-  };
+  }
   //! returns the data, const
   T *operator() () const { return data; }
   //! returns the data, const

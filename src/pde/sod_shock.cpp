@@ -286,7 +286,7 @@ int main(int argc, char** argv)
   }
 
   // get the number of velocity dimensions, defaults to 1
-  int const vdims = options.extra_cli_value_group<P>({"-dv", "-vdims"}).value_or(1);
+  int const vdims = options.extra_cli_value_group<int>({"-dv", "-vdims"}).value_or(1);
 
   // build the discretization, high verbosity shows details about the setup
   asgard::discretization_manager<P> disc(make_sod(vdims, options),

@@ -91,7 +91,7 @@ public:
   void reconstruct(double const x[], int num_x, double y[]) const;
 
   //! Returns the number of dimensions
-  int num_dimensions() const { return cells_.num_dimensions(); }
+  int num_dims() const { return cells_.num_dimensions(); }
   //! Returns the number of SG cells
   int64_t num_cells() const { return cells_.num_indexes(); }
 

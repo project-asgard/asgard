@@ -125,7 +125,6 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
 
   tools::time_event perf_("sources apply");
 
-  int64_t const block_size  = grid.block_size();
   int64_t const num_entries = grid.num_dof();
 
   // if a boundary entry is at a lower link of a chain, go back and apply the previous links
@@ -133,7 +132,7 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
   // all sizes must be num_entries, use t1 and t2 workspace vectors
   // when computing cached entries, beta is 0
   // when storing directly in y (e.g., for non-sep in time and interpolated BC), beta is 1
-  auto rechain = [&, this](boundary_entry<P> &bc, P al, P x[], P beta, P out[], P w[]) -> void
+  auto rechain = [&, this](boundary_entry<P> const &bc, P al, P x[], P beta, P out[], P w[]) -> void
     {
       // push the vectors through the term_md chain
       // intermediate chains are stored in w, final chain result is added to out
@@ -159,6 +158,8 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
 
     auto tensor_consts = [&, this](auto &entry, P *data = nullptr) -> void
       {
+        int64_t const bsize = this->block_size();
+
         if (data == nullptr) {
           if (entry.ilump == -1) {
             entry.val.resize(num_entries);
@@ -175,7 +176,7 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
           #pragma omp for
           for (int64_t j = 0; j < grid.num_indexes(); j++)
           {
-            P *proj = data + j * block_size;
+            P *proj = data + j * bsize;
 
             int const *idx = grid[j];
             for (int d = 0; d < num_dims; d++)
@@ -258,7 +259,7 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
   sweights.resize(0);
 
   indexrange isrng = (group == group_id::all()) ? indexrange(sources)
-                                                : source_groups[group()].source_range;
+                                                : indexrange(source_groups[group()].source_range);
 
   for (int is : isrng) {
     auto const &src = sources[is];
@@ -313,7 +314,7 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
   // tools::dump(grid.num_dof(), y, "CPU interp src");
 
   indexrange ibrng = (group == group_id::all()) ? indexrange(bcs)
-                                                : source_groups[group()].bc_range;
+                                                : indexrange(source_groups[group()].bc_range);
 
   for (int ib : ibrng) {
     auto &bc = bcs[ib]; // non-const for the time-dependent case
@@ -434,7 +435,7 @@ void term_manager<P>::apply_sources(group_id group, P time, P alpha, P y[])
   }
 
   indexrange irng = (group == group_id::all()) ? indexrange(0, num_lumped)
-                                               : source_groups[group()].lump_range;
+                                               : indexrange(source_groups[group()].lump_range);
 
   // using BLAS level 2 gemv operation is more efficient when we are dealing
   // with a sufficiently large number of sources
@@ -574,7 +575,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
     compute->fill_zeros(num_entries, y);
 
   indexrange isrng = (group == group_id::all()) ? indexrange(sources)
-                                                : source_groups[group()].source_range;
+                                                : indexrange(source_groups[group()].source_range);
 
   for (int is : isrng) {
     auto const &src = sources[is];
@@ -611,7 +612,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
   }
 
   indexrange ibrng = (group == group_id::all()) ? indexrange(bcs)
-                                                : source_groups[group()].bc_range;
+                                                : indexrange(source_groups[group()].bc_range);
 
   for (int ib : ibrng) {
     auto &bc = bcs[ib]; // non-const for the time-dependent case
@@ -740,7 +741,7 @@ void term_manager<P>::apply_sources_gpu(group_id group, P time, P alpha, gpu::wr
   }
 
   indexrange irng = (group == group_id::all()) ? indexrange(0, num_lumped)
-                                               : source_groups[group()].lump_range;
+                                               : indexrange(source_groups[group()].lump_range);
 
   if (not gpu_swork.empty())
   {

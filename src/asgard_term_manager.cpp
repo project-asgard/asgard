@@ -407,8 +407,8 @@ void term_manager<P>::apply_tmpl_gpu(
 template<typename P>
 void term_manager<P>::make_jacobi(group_id gid, std::vector<P> &y) const
 {
-  int const block_size      = fm::ipow(basis.pdof, grid.num_dims());
-  int64_t const num_entries = block_size * grid.num_indexes();
+  int const bsize           = grid.block_size();
+  int64_t const num_entries = grid.num_dof();
 
   fm::fill_resize(y, num_entries, P{0});
 
@@ -435,7 +435,7 @@ void term_manager<P>::make_jacobi(group_id gid, std::vector<P> &y) const
     }
 
     if (it->num_chain == 1) {
-      kron_diag<data_mode::increment>(*it, block_size, y);
+      kron_diag<data_mode::increment>(*it, bsize, y);
 
       icurrent++;
     } else {
@@ -444,10 +444,10 @@ void term_manager<P>::make_jacobi(group_id gid, std::vector<P> &y) const
 
       std::fill(kwork.w1.begin(), kwork.w1.end(), P{0});
 
-      kron_diag<data_mode::increment>(*(it + num_chain - 1), block_size, kwork.w1);
+      kron_diag<data_mode::increment>(*(it + num_chain - 1), bsize, kwork.w1);
 
       for (int i = num_chain - 2; i >= 0; --i) {
-        kron_diag<data_mode::multiply>(*(it + i), block_size, kwork.w1);
+        kron_diag<data_mode::multiply>(*(it + i), bsize, kwork.w1);
       }
 
       sanitize(kwork.w1);
