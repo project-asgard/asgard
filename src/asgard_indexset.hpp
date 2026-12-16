@@ -529,7 +529,7 @@ class sparse_grid
 {
 public:
   //! marks the status of a sparse grid multi-index (cell)
-  enum class istatus : int {
+  enum class istatus : int8_t {
     //! keep this index
     keep,
     //! refine this index, i.e., include the hierarchical descendants

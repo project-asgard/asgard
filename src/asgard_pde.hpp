@@ -574,6 +574,20 @@ public:
       change_(changes_with::time), rhs_(static_cast<P>(lbt.coeff))
   {}
 
+  //! reset the term back to identity
+  term_1d &operator = (term_identity) {
+    // without this, gcc gives strange warning about uninitialized std::function inside std::variant
+    optype_   = operation_type::identity;
+    depends_  = term_dependence::none;
+    flux_     = flux_type::central;
+    boundary_ = boundary_type::none;
+    change_   = changes_with::none;
+    rhs_      = P{1};
+    penalty_  = 0;
+    extra_ = std::monostate{};
+    return *this;
+  }
+
   //! indicates whether this is an identity term
   bool is_identity() const { return (optype_ == operation_type::identity); }
   //! indicates whether this is a mass term
@@ -807,7 +821,8 @@ private:
 
   // extra meta-data for the term1d, could use a moment for moment over density
   // could use a list of moments for LB or list of term_1d for a chain
-  std::variant<std::monostate, moment, std::vector<moment_id>, std::vector<term_1d<P>>> extra_;
+  std::variant<std::monostate, moment,
+               std::vector<moment_id>, std::vector<term_1d<P>>> extra_ = std::monostate{};
 };
 
 /*!
