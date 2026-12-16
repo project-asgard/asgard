@@ -41,25 +41,25 @@ legendre_basis<P>::legendre_basis(int degree) : pdof(degree + 1) {
   // the values of the legendre polynomials and derivatives at the quadrature points
   data_.resize(2 * num_quad + 4 * pdof * pdof + 3 * pdof * num_quad + 2 * pdof);
 
-  { // create a scope, so that d is not visible outside of this scope, it is a temp variable
-    P *d = data_.data();
-    qp = std::exchange(d, d + num_quad); // dedicate num_quad entries to qp
-    qw = std::exchange(d, d + num_quad);
+  // distribute the data_, using qp as temp variable, setting it in the end
+  qp = data_.data() + num_quad;
+  qw = std::exchange(qp, qp + num_quad);
 
-    to_left    = std::exchange(d, d + pdof * pdof);
-    from_left  = std::exchange(d, d + pdof * pdof);
-    from_right = std::exchange(d, d + pdof * pdof);
-    to_right   = std::exchange(d, d + pdof * pdof);
+  to_left    = std::exchange(qp, qp + pdof * pdof);
+  from_left  = std::exchange(qp, qp + pdof * pdof);
+  from_right = std::exchange(qp, qp + pdof * pdof);
+  to_right   = std::exchange(qp, qp + pdof * pdof);
 
-    leg  = std::exchange(d, d + pdof * num_quad);
-    legw = std::exchange(d, d + pdof * num_quad);
-    der  = std::exchange(d, d + pdof * num_quad);
+  leg  = std::exchange(qp, qp + pdof * num_quad);
+  legw = std::exchange(qp, qp + pdof * num_quad);
+  der  = std::exchange(qp, qp + pdof * num_quad);
 
-    leg_left  = std::exchange(d, d + pdof);
-    leg_right = std::exchange(d, d + pdof);
+  leg_left  = std::exchange(qp, qp + pdof);
+  leg_right = std::exchange(qp, qp + pdof);
 
-    assert(static_cast<size_t>(std::distance(data_.data(), d)) == data_.size());
-  }
+  assert(static_cast<size_t>(std::distance(data_.data(), qp)) == data_.size());
+
+  qp = data_.data();
 
   // copy the values returned by legendre into the locals
   std::copy_n(quad_vals[0].data(), num_quad, qp);

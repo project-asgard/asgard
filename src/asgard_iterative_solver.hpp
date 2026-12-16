@@ -189,12 +189,13 @@ public:
     gpu_coeffs.resize(max_inner_ + 1);
     #endif
 
-    P *data = krylov_data.data();
-    krylov_proj = std::exchange(data, data + ((max_inner_ + 1) * max_inner_ / 2));
-    sines       = std::exchange(data, data + max_inner_ + 1);
-    cosines     = std::exchange(data, data + max_inner_ + 1);
-    krylov_sol  = std::exchange(data, data + max_inner_ + 1);
-    assert(data == krylov_data.data() + krylov_data.size());
+    // distribute the krylov_data.data(), using krylov_proj as temp variable, setting it in the end
+    krylov_proj = krylov_data.data() + ((max_inner_ + 1) * max_inner_ / 2);
+    sines       = std::exchange(krylov_proj, krylov_proj + max_inner_ + 1);
+    cosines     = std::exchange(krylov_proj, krylov_proj + max_inner_ + 1);
+    krylov_sol  = std::exchange(krylov_proj, krylov_proj + max_inner_ + 1);
+    assert(krylov_proj == krylov_data.data() + krylov_data.size());
+    krylov_proj = krylov_data.data();
   }
 
   //! solve for the given linear operators, right-hand-side and initial iterate

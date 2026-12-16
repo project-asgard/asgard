@@ -326,14 +326,14 @@ void term_manager<P>::lump_sources()
 
   if (not source_groups.empty()) { // set sources group by group
     int ibegin = 0, iend = 0;
-    for (size_t i = 0; i < source_groups.size(); i++) {
-      for (int is : indexrange(source_groups[i].source_range))
+    for (auto &src_group : source_groups) {
+      for (int is : indexrange(src_group.source_range))
         if (is_active(sources[is]))
           sources[is].ilump = iend++;
-      for (int ib : indexrange(source_groups[i].bc_range))
+      for (int ib : indexrange(src_group.bc_range))
         if (is_active(bcs[ib]))
           bcs[ib].ilump = iend++;
-      group.lump_range = irange(ibegin, iend);
+      src_group.lump_range = irange(ibegin, iend);
       ibegin = iend;
     }
   } else { // no groups, lump everything together
